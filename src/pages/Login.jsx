@@ -17,8 +17,6 @@ import { MyUserContext } from "../context/MyUserProvider";
 import { IoCheckmarkDoneOutline } from "react-icons/io5";
 import { FaCheck } from "react-icons/fa";
 import { useEffect, useRef } from "react";
-import axios from "axios";
-import { API_BASE, ENDPOINTS } from "../api/client";
 import TwoFactorLogin from "../components/TwoFactorLogin";
 import AuthShell from '../components/auth/AuthShell';
 import AuthTabs from '../components/auth/AuthTabs';
@@ -27,6 +25,10 @@ import Button from '../components/ui/Button';
 import PasswordStrength from '../components/auth/PasswordStrength';
 import OAuthButtons from '../components/auth/OAuthButtons';
 import { AnimatePresence, motion } from 'framer-motion';
+import {
+  getPasswordResetErrorMessage,
+  requestPasswordReset,
+} from "../utils/passwordReset";
 
 const AUTH_MODE_ORDER = {
   forgot: 0,
@@ -58,23 +60,6 @@ const authFormVariants = {
     transition: { duration: 0.18, ease: [0.4, 0, 1, 1] },
   }),
 };
-
-const FORGOT_PASSWORD_TIMEOUT_MS = 20000;
-
-function getForgotPasswordErrorMessage(error) {
-  if (error?.code === 'ECONNABORTED' || /timeout/i.test(error?.message || '')) {
-    return 'The reset request timed out. Please try again in a moment.';
-  }
-
-  if (error?.response?.data?.error) return error.response.data.error;
-  if (error?.response?.data?.message) return error.response.data.message;
-
-  if (!error?.response) {
-    return 'Could not reach the authentication server. Please try again.';
-  }
-
-  return error.message || 'Password reset request failed.';
-}
 
 export default function Login({ isOpen, onClose }) {
   const [mode, setMode] = useState('login'); // 'login', 'signup', 'forgot'
@@ -276,15 +261,11 @@ export default function Login({ isOpen, onClose }) {
         setMsg({ incorrectResetPwEmail: null });
         setEmailSent(false);
 
-        await axios.post(
-          `${API_BASE}${ENDPOINTS.FORGOT_PASSWORD}`,
-          { email: formData.email.trim().toLowerCase() },
-          { timeout: FORGOT_PASSWORD_TIMEOUT_MS },
-        );
+        await requestPasswordReset(formData.email);
 
         setEmailSent(true);
       } catch (error) {
-        setMsg({ incorrectResetPwEmail: getForgotPasswordErrorMessage(error) });
+        setMsg({ incorrectResetPwEmail: getPasswordResetErrorMessage(error) });
       } finally {
         setLoading(false);
       }
