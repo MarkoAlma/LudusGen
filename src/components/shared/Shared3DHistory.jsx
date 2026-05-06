@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+﻿import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   History, Search, Box, ChevronDown, Sparkles, Info, Eraser, Loader2, Download,
@@ -278,22 +278,22 @@ export default function Shared3DHistory({
       const res = await fetch(BASE_URL + "/api/tripo/assets/upload", { method: "POST", headers: { Authorization: "Bearer " + t }, body: form });
       const d = await res.json();
       if (!d.success) throw new Error(d.message);
-      toast.success(`Feltöltve: ${d.filename}`);
+      toast.success(`Uploaded: ${d.filename}`);
       setActiveTab('upload');
       if (onSelect && d.taskId) onSelect({ id: d.historyId || d.taskId, taskId: d.taskId, source: 'upload', status: 'success', model_url: d.modelUrl || null });
-    } catch (e) { toast.error(`Feltöltés sikertelen: ${e.message}`); } finally { setAssetUploading(false); }
+    } catch (e) { toast.error(`Upload failed: ${e.message}`); } finally { setAssetUploading(false); }
   }, [getIdToken, onSelect]);
 
   const handleDeleteLocally = async (item) => {
-    if (!window.confirm(`Biztosan törlöd: "${item.prompt?.slice(0, 30) || 'Modell'}"?`)) return;
+    if (!window.confirm(`Are you sure you want to delete: "${item.prompt?.slice(0, 30) || 'Modell'}"?`)) return;
     try {
       const t = getIdToken ? await getIdToken() : "";
       const res = await fetch(BASE_URL + "/api/tripo/history/" + item.id, { method: "DELETE", headers: { Authorization: "Bearer " + t } });
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
       setHistory(prev => prev.filter(i => i.id !== item.id));
-      toast.success("Törölve.");
-    } catch (e) { toast.error("Törlés sikertelen: " + e.message); }
+      toast.success("Deleted.");
+    } catch (e) { toast.error("Delete failed: " + e.message); }
   };
 
   const handleExpiredLocally = useCallback(async (item) => {
@@ -312,7 +312,7 @@ export default function Shared3DHistory({
 
   const handleClearAll = useCallback(async () => {
     const label = activeTab === 'tripo' ? 'Tripo3D' : activeTab === 'trellis' ? 'Trellis' : 'Feltöltések';
-    if (!window.confirm(`Biztosan törlöd az összes ${label} elemet?`)) return;
+    if (!window.confirm(`Are you sure you want to delete all ${label} items?`)) return;
     setClearing(true);
     try {
       const t = getIdToken ? await getIdToken() : "";
@@ -320,8 +320,8 @@ export default function Shared3DHistory({
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
       setHistory(prev => prev.filter(i => (i.source || 'trellis') !== activeTab));
-      toast.success(`${data.deleted ?? 'Összes'} elem törölve.`);
-    } catch (e) { toast.error("Törlés sikertelen: " + e.message); } finally { setClearing(false); }
+      toast.success(`${data.deleted ?? 'All'} items deleted.`);
+    } catch (e) { toast.error("Delete failed: " + e.message); } finally { setClearing(false); }
   }, [activeTab, getIdToken]);
 
   const mergedHistory = useMemo(() => {
@@ -471,7 +471,7 @@ export default function Shared3DHistory({
           </div>
 
           {filtHist.length > 0 && (
-            <Tooltip text={`Összes ${activeTabDef.label} törlése`} side="bottom">
+            <Tooltip text={`Delete all ${activeTabDef.label}`} side="bottom">
               <button onClick={handleClearAll} disabled={clearing} style={{
                 background: "none", border: "1px solid rgba(255,255,255,0.07)",
                 cursor: clearing ? "not-allowed" : "pointer",
@@ -485,7 +485,7 @@ export default function Shared3DHistory({
               </button>
             </Tooltip>
           )}
-          <Tooltip text="Modelleket 7 napig tároljuk." side="bottom">
+          <Tooltip text="Models are stored for 7 days." side="bottom">
             <button style={{
               background: "none", border: "1px solid rgba(255,255,255,0.07)", cursor: "pointer",
               color: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center",

@@ -483,6 +483,35 @@ const RAW_MODEL_GROUPS = [
         ],
     },
 
+    // ─── 2D ──────────────────────────────────────────────
+    {
+        id: "twod",
+        label: "2D",
+        emoji: "🎮",
+        color: "#ff007f",
+        defaultOpen: false,
+        categories: [
+            {
+                id: "sprite_gen",
+                label: "Sprite Router",
+                models: [
+                    {
+                        id: "sprite_router",
+                        name: "Smart Sprite Router",
+                        tier: "pro", tierLabel: "Multi API",
+                        description: "AI 2D sprite generation router for PixelLab, God Mode AI, and Segmind",
+                        badge: "Router",
+                        priceNote: "Auto route",
+                        provider: "multi",
+                        color: "#ff007f",
+                        gradient: "from-pink-500 via-purple-500 to-cyan-500",
+                        panelType: "sprite",
+                    },
+                ],
+            },
+        ],
+    },
+
     // ─── 3D ──────────────────────────────────────────────
     {
         id: "threed",

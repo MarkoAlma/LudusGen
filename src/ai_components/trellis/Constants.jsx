@@ -8,7 +8,7 @@ export const VIEW_MODES = [
 
 export const BG_OPTIONS = [
   {
-    id: 'default', label: 'Alap',
+    id: 'default', label: 'Default',
     render: () => (
       <div style={{
         width: 14, height: 14, borderRadius: 3,

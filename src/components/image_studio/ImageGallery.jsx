@@ -268,21 +268,44 @@ export default function ImageGallery({ getIdToken, onUsePrompt }) {
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, type: null, targetId: null });
   const [lightboxIdx, setLightboxIdx] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const fetchGallery = async () => {
+  const fetchGallery = async ({ cursor = '', append = false } = {}) => {
+    if (append) {
+      if (loadingMore || !cursor) return;
+      setLoadingMore(true);
+    } else {
+      setLoading(true);
+      setNextCursor(null);
+      setHasMore(false);
+    }
+
     try {
       const token = await getIdToken();
-      const res = await fetch(`${API_BASE}/api/image-gallery`, {
+      const params = new URLSearchParams({ limit: '24' });
+      if (cursor) params.set('cursor', cursor);
+      const res = await fetch(`${API_BASE}/api/image-gallery?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
       if (data.success) {
-        setImages(data.images);
+        setImages(prev => append ? [...prev, ...data.images] : data.images);
+        setNextCursor(data.nextCursor || null);
+        setHasMore(Boolean(data.hasMore && data.nextCursor));
+      } else {
+        toast.error(data.message || 'Gallery load failed');
       }
     } catch (err) {
       console.error('Gallery fetch failed:', err);
+      toast.error('Gallery load failed');
     } finally {
-      setLoading(false);
+      if (append) {
+        setLoadingMore(false);
+      } else {
+        setLoading(false);
+      }
     }
   };
   useEffect(() => {
@@ -502,6 +525,19 @@ export default function ImageGallery({ getIdToken, onUsePrompt }) {
           </motion.div>
         ))}
       </div>
+
+      {hasMore && (
+        <div className="mt-10 flex justify-center">
+          <button
+            onClick={() => fetchGallery({ cursor: nextCursor, append: true })}
+            disabled={loadingMore}
+            className="h-11 rounded-xl border border-white/10 bg-white/[0.03] px-5 text-[10px] font-black uppercase tracking-[0.3em] text-white/60 transition-all hover:border-white/20 hover:bg-white/[0.06] hover:text-white disabled:opacity-50 flex items-center gap-3"
+          >
+            {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            Load more
+          </button>
+        </div>
+      )}
 
       {lightboxIdx !== null && (
         <Lightbox

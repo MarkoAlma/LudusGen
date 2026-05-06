@@ -126,6 +126,7 @@ import {
 } from "./tripoImageHistoryUtils";
 import { shouldAutoSelectGeneratedHistoryItem } from "./tripoAutoSelectionPolicy";
 import { buildTripoReuseState } from "./tripoReuseState";
+import { resolveViewerModeForModelChange } from "./tripoViewerModeSelection";
 import { STYLE_PREFIX } from "./tripoStylePresets";
 import Segment from "./Segment";
 import Retopo from "./Retopo";
@@ -411,6 +412,19 @@ const CSS = `
   .anim-spin { animation: spin 1s linear infinite; }
   .fade-up   { animation: fadeUp 0.18s ease forwards; }
   .tp-viewport canvas { position: relative !important; z-index: 0 !important; }
+  .tp-mobile-top-hud,
+  .tp-compact-bottom-hud {
+    scrollbar-width:none;
+    -ms-overflow-style:none;
+  }
+  .tp-mobile-top-hud::-webkit-scrollbar,
+  .tp-compact-bottom-hud::-webkit-scrollbar {
+    display:none;
+  }
+  .tp-mobile-top-hud > div,
+  .tp-compact-bottom-hud > div {
+    flex-wrap:nowrap !important;
+  }
   .tp-side-shell { position:relative; isolation:isolate; display:flex; flex-direction:row; background:linear-gradient(180deg,rgba(4,3,10,0.985),rgba(5,7,14,0.995)); border-right:1px solid rgba(255,255,255,0.08); box-shadow:18px 0 44px rgba(0,0,0,0.34); }
   .tp-side-shell::before { content:''; position:absolute; inset:0; pointer-events:none; z-index:-1; background:linear-gradient(180deg,rgba(3,0,10,0.92),rgba(3,7,18,0.88)); opacity:0.18; }
   .tp-side-shell::after { content:''; position:absolute; inset:0; pointer-events:none; z-index:1; background:linear-gradient(180deg,rgba(255,255,255,0.03),transparent 16%,transparent 84%,rgba(255,255,255,0.02)); opacity:0.32; }
@@ -1557,49 +1571,90 @@ const CSS = `
     box-shadow:none !important;
   }
   .tp-generation-dock {
-    padding:10px 14px 14px !important;
+    padding:12px 14px 14px !important;
     border-top:1px solid rgba(255,255,255,0.07) !important;
-    background:linear-gradient(180deg,rgba(3,7,18,0.02),rgba(255,255,255,0.02)) !important;
-    box-shadow:none !important;
+    background:linear-gradient(180deg,rgba(3,7,18,0.04),rgba(3,0,10,0.46)) !important;
+    box-shadow:0 -18px 42px rgba(0,229,255,0.06) !important;
   }
   .tp-generation-card {
-    border:1px solid rgba(255,255,255,0.08) !important;
-    border-radius:20px !important;
-    background:rgba(255,255,255,0.03) !important;
-    box-shadow:none !important;
+    border:none !important;
+    border-radius:22px !important;
+    background:
+      radial-gradient(120% 140% at 0% 0%, rgba(138,43,226,0.12), transparent 58%),
+      radial-gradient(120% 140% at 100% 100%, rgba(0,229,255,0.10), transparent 60%),
+      linear-gradient(180deg, rgba(8,10,18,0.62), rgba(6,8,14,0.42)) !important;
+    box-shadow:0 16px 38px rgba(0,0,0,0.26),0 0 26px rgba(138,43,226,0.10) !important;
     overflow:hidden !important;
   }
   .tp-generation-card > div:first-child {
     display:none !important;
   }
+  .tp-generation-card .tp-asset-name-label {
+    color:rgba(139,220,255,0.95) !important;
+    font-size:10px !important;
+    font-weight:950 !important;
+    letter-spacing:0.24em !important;
+    text-shadow:0 0 14px rgba(0,229,255,0.26) !important;
+  }
   .tp-generation-card .tp-asset-name-input {
-    height:48px !important;
-    border-radius:16px !important;
-    border:1px solid rgba(255,255,255,0.10) !important;
-    background:rgba(255,255,255,0.03) !important;
-    box-shadow:none !important;
-    padding:0 18px !important;
+    height:56px !important;
+    border-radius:18px !important;
+    border:none !important;
+    background:linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03)) !important;
+    box-shadow:
+      inset 0 0 0 1px rgba(255,255,255,0.07),
+      inset 0 -1px 0 rgba(139,220,255,0.30),
+      0 12px 24px rgba(0,0,0,0.22) !important;
+    padding:0 20px !important;
     color:#f8fafc !important;
-    font-size:12px !important;
-    font-weight:850 !important;
-    letter-spacing:0.04em !important;
+    font-size:14px !important;
+    font-weight:900 !important;
+    letter-spacing:0.02em !important;
+  }
+  .tp-generation-card .tp-asset-name-input::placeholder {
+    color:rgba(203,213,225,0.46) !important;
+  }
+  .tp-generation-card .tp-asset-name-input:focus {
+    border:none !important;
+    background:linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)) !important;
+    box-shadow:
+      inset 0 0 0 1px rgba(255,255,255,0.10),
+      inset 0 -2px 0 rgba(0,229,255,0.52),
+      0 0 0 3px rgba(0,229,255,0.11),
+      0 16px 30px rgba(0,0,0,0.24) !important;
   }
   .tp-generation-card .tp-gen-btn {
-    min-height:54px !important;
-    border-radius:16px !important;
-    border:1px solid rgba(255,255,255,0.08) !important;
-    box-shadow:none !important;
-    background:rgba(255,255,255,0.04) !important;
+    min-height:58px !important;
+    border-radius:18px !important;
+    border:none !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.10),0 12px 24px rgba(0,0,0,0.24) !important;
+    background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)) !important;
+    color:#dbeafe !important;
+    transition:transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease !important;
   }
   .tp-generation-card .tp-gen-btn.go {
-    background:linear-gradient(180deg,rgba(138,43,226,0.22),rgba(124,58,237,0.16)) !important;
-    color:#f8fafc !important;
+    background:linear-gradient(120deg,#2a1068 0%,#7c3aed 38%,#2f8cff 68%,#00e5ff 100%) !important;
+    color:#ffffff !important;
     animation:none !important;
+    border:none !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.28),
+      0 18px 38px rgba(0,0,0,0.30),
+      0 0 34px rgba(47,140,255,0.28) !important;
+  }
+  .tp-generation-card .tp-gen-btn.go:hover:not(:disabled) {
+    transform:translateY(-1px) !important;
+    filter:saturate(1.08) brightness(1.03) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.34),
+      0 22px 42px rgba(0,0,0,0.36),
+      0 0 42px rgba(47,140,255,0.34) !important;
   }
   .tp-generation-card .tp-gen-btn.no {
-    background:rgba(255,255,255,0.025) !important;
-    border:1px solid rgba(255,255,255,0.07) !important;
-    color:rgba(148,163,184,0.50) !important;
+    background:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)) !important;
+    border:none !important;
+    color:rgba(148,163,184,0.70) !important;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06),0 8px 16px rgba(0,0,0,0.18) !important;
   }
   .tp-generation-card .tp-export-btn {
     width:100% !important;
@@ -1610,6 +1665,55 @@ const CSS = `
     background:rgba(255,255,255,0.02) !important;
     box-shadow:none !important;
     color:rgba(203,213,225,0.60) !important;
+  }
+
+  @media (max-width: 640px) {
+    .tp-mobile-top-hud {
+      min-height:52px !important;
+      justify-content:flex-start !important;
+      gap:8px !important;
+      padding-left:8px !important;
+      padding-right:56px !important;
+      scroll-padding-right:56px;
+    }
+    .tp-mobile-top-hud > div {
+      min-width:max-content !important;
+    }
+    .tp-mobile-top-hud button {
+      min-width:44px;
+      min-height:36px;
+    }
+    .tp-compact-bottom-hud {
+      min-height:56px !important;
+      justify-content:flex-start !important;
+      padding-left:8px !important;
+      padding-right:8px !important;
+    }
+    .tp-generation-dock {
+      padding:8px !important;
+    }
+    .tp-generation-card {
+      border-radius:18px !important;
+    }
+  }
+
+  @media (max-width: 360px) {
+    .tp-generation-card .tp-asset-name-label {
+      font-size:8px !important;
+      letter-spacing:0.14em !important;
+    }
+    .tp-generation-card .tp-asset-name-input {
+      height:48px !important;
+      border-radius:16px !important;
+      padding:0 14px !important;
+      font-size:12px !important;
+    }
+    .tp-generation-card .tp-gen-btn {
+      min-height:52px !important;
+      border-radius:16px !important;
+      font-size:11px !important;
+      letter-spacing:0.10em !important;
+    }
   }
 
   /* UX stability patch: segmented controls (source mode + quality/topology) */
@@ -2094,10 +2198,8 @@ function logFrontendDebug(label, payload) {
   if (!import.meta.env.DEV || import.meta.env.VITE_TRIPO_DEBUG !== "true")
     return;
   try {
-    console.log(label, JSON.parse(JSON.stringify(payload)));
-  } catch {
-    console.log(label, payload);
-  }
+      } catch {
+      }
 }
 
 function formatApiError(data, fallback = "API error") {
@@ -2385,19 +2487,19 @@ export default function TripoPanel({
   const [lightMode, setLightMode] = useState("studio");
   const [showGrid, setShowGrid] = useState(true);
   const [autoSpin, setAutoSpin] = useState(true);
-  const [bgColor, setBgColor] = useState("default");
+  const [bgColor, setBgColor] = useState("grayish");
   const [wireOv, setWireOv] = useState(false);
   const [wireOp, setWireOp] = useState(0.22);
   const [wireC, setWireC] = useState("#ffffff");
   const [showRig, setShowRig] = useState(false);
   const [animClips, setAnimClips] = useState([]);
   const [activeClipIdx, setActiveClipIdx] = useState(0);
-  const [lStr, setLStr] = useState(1.0);
+  const [lStr, setLStr] = useState(1.4);
   const [lRot, setLRot] = useState(0);
   const [lElev, setLElev] = useState(45);
   const [lAutoR, setLAutoR] = useState(false);
   const [lAutoS, setLAutoS] = useState(0.5);
-  const [dramC, setDramC] = useState("#4400ff");
+  const [dramC, setDramC] = useState("#ffffff");
   const [gc1, setGc1] = useState("#1e1e3a");
   const [gc2, setGc2] = useState("#111128");
   const [segmentProcessing, setSegmentProcessing] = useState(false);
@@ -2431,6 +2533,7 @@ export default function TripoPanel({
     if (!pending.url) return;
     setLoadingId(null);
     setModelUrl(pending.url);
+    setViewMode("uv");
     setGenStatus("succeeded");
     if (pending.taskId) {
       const pendingHistId = `tripo_${pending.taskId}`;
@@ -3011,10 +3114,9 @@ export default function TripoPanel({
         if (res.ok) {
           localStorage.setItem(CLEANUP_KEY, String(Date.now()));
           const d = await res.json();
-          if (d.deleted > 0)
-            console.log(
-              `[TripoPanel] Cleaned up ${d.deleted} expired history items`,
-            );
+          if (d.deleted > 0) {
+            console.log("[TripoPanel] Cleaned up " + d.deleted + " expired history items.");
+          }
         }
         // 401/403 = token not valid yet, silently skip
       } catch (e) {
@@ -4342,7 +4444,9 @@ export default function TripoPanel({
       setGenStatus(item.status);
       setSegmentProcessing(false);
       setSegmentHighlight(false);
-      setViewMode(item?.mode === "segment" ? "segment" : "uv");
+      setViewMode((currentMode) =>
+        resolveViewerModeForModelChange(currentMode, item?.mode),
+      );
 
       if (item.model_url) {
         try {
@@ -4436,7 +4540,9 @@ export default function TripoPanel({
         );
       setSegmentHighlight(false);
       if (!isImageSet) {
-        setViewMode(item?.mode === "segment" ? "segment" : "uv");
+        setViewMode((currentMode) =>
+          resolveViewerModeForModelChange(currentMode, item?.mode),
+        );
       }
 
       if (item?.taskId) {
@@ -5538,7 +5644,9 @@ export default function TripoPanel({
         prevUrl.current = nextViewerUrl;
         setGenStatus("succeeded");
         setSegmentHighlight(false);
-        setViewMode(inst.mode === "segment" ? "segment" : "uv");
+        setViewMode((currentMode) =>
+          resolveViewerModeForModelChange(currentMode, inst.mode),
+        );
       }
 
       if (blobUrl) {
@@ -6046,6 +6154,11 @@ export default function TripoPanel({
       sceneRef.current.autoSpin = p === "reset";
     }
   }, []);
+
+  const handleViewModeChange = useCallback((nextMode) => {
+    setViewMode(nextMode);
+    if (nextMode !== "segment") setSegmentHighlight(false);
+  }, [setSegmentHighlight]);
 
   const handleAnimClipsDetected = useCallback((clips) => {
     setAnimClips(clips);
@@ -6750,13 +6863,11 @@ export default function TripoPanel({
                 style={{
                   position: "relative",
                   borderRadius: 12,
-                  background:
-                    "linear-gradient(160deg,rgba(255,255,255,0.075),rgba(255,255,255,0.030))",
-                  border: "1px solid rgba(255,255,255,0.08)",
+                  background: "transparent",
+                  border: "none",
                   overflow: "hidden",
-                  borderLeft: "1px solid rgba(47,140,255,0.34)",
-                  boxShadow:
-                    "0 18px 42px rgba(0,0,0,0.26), 0 0 34px rgba(47,140,255,0.11)",
+                  borderLeft: "none",
+                  boxShadow: "none",
                 }}
               >
                 <div
@@ -6789,6 +6900,7 @@ export default function TripoPanel({
                     }}
                   >
                     <span
+                      className="tp-asset-name-label"
                       style={{
                         fontSize: 8,
                         fontWeight: 700,
@@ -6804,7 +6916,8 @@ export default function TripoPanel({
                       style={{
                         flex: 1,
                         height: 1,
-                        background: "rgba(255,255,255,0.08)",
+                        background:
+                          "linear-gradient(90deg, rgba(139,220,255,0.32), rgba(138,43,226,0.18), rgba(255,255,255,0.03))",
                       }}
                     />
                   </div>
@@ -6823,8 +6936,8 @@ export default function TripoPanel({
                       fontSize: 11,
                       height: 32,
                       borderRadius: 8,
-                      background: "rgba(255,255,255,0.04)",
-                      border: "1px solid rgba(255,255,255,0.07)",
+                      background: "transparent",
+                      border: "none",
                       color: "#f8fafc",
                       letterSpacing: "0.04em",
                     }}
@@ -7227,7 +7340,7 @@ export default function TripoPanel({
       <TripoWorkspaceWrapper
         color={modeMeta.accent}
         viewMode={viewMode}
-        setViewMode={setViewMode}
+        setViewMode={handleViewModeChange}
         lightMode={lightMode}
         setLightMode={setLightMode}
         showGrid={showGrid}
@@ -7386,7 +7499,7 @@ function TripoWorkspaceWrapper({
       {/* top hud */}
       <motion.div
         style={{ paddingLeft: smoothL, paddingRight: smoothR }}
-        className="flex items-center justify-between h-12 flex-shrink-0 border-b border-white/5 gap-2 relative z-[60] px-3 bg-[#0a0a0f]/90 backdrop-blur-xl"
+        className="tp-mobile-top-hud flex items-center justify-between h-12 flex-shrink-0 border-b border-white/5 gap-2 relative z-[60] px-3 bg-[#0a0a0f]/90 backdrop-blur-xl overflow-x-auto overflow-y-hidden"
       >
         <div
           className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0"
@@ -7630,7 +7743,7 @@ function TripoWorkspaceWrapper({
       {/* bottom hud */}
       <motion.div
         style={{ paddingLeft: smoothL, paddingRight: smoothR }}
-        className="h-14 flex items-center justify-between flex-shrink-0 border-t border-white/5 bg-[#0a0a14]/80 backdrop-blur-xl relative z-[60] px-2 sm:px-3 overflow-x-auto gap-1.5 sm:gap-2"
+        className="tp-compact-bottom-hud h-14 flex items-center justify-between flex-shrink-0 border-t border-white/5 bg-[#0a0a14]/80 backdrop-blur-xl relative z-[60] px-2 sm:px-3 overflow-x-auto overflow-y-hidden gap-1.5 sm:gap-2"
       >
         <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0 min-w-0">
           <span className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] italic mr-1 sm:mr-2 hidden sm:inline">
