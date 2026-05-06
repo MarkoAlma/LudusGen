@@ -22,7 +22,7 @@ const PACKAGES = [
     id: "starter",
     name: "Starter",
     amount: 100,
-    price: "Ingyenes",
+    price: "Free",
     priceNum: 0,
     icon: Sparkles,
     glowColor: "rgba(100,116,139,0.45)",
@@ -48,7 +48,7 @@ const PACKAGES = [
     priceNum: 9.99,
     icon: Rocket,
     glowColor: "rgba(255,0,127,0.5)",
-    badge: "Ajánlott",
+    badge: "Recommended",
     perCredit: "$0.0100",
   },
   {
@@ -59,7 +59,7 @@ const PACKAGES = [
     priceNum: 39.99,
     icon: Crown,
     glowColor: "rgba(0,229,255,0.42)",
-    badge: "Legjobb ár",
+    badge: "Best Value",
     perCredit: "$0.0080",
   },
 ];
@@ -85,7 +85,7 @@ function AnimatedNumber({ value }) {
     requestAnimationFrame(tick);
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <span>{displayed.toLocaleString("hu-HU")}</span>;
+  return <span>{displayed.toLocaleString("en-US")}</span>;
 }
 
 export default function CreditTopup({ isOpen, onClose }) {
@@ -122,7 +122,7 @@ export default function CreditTopup({ isOpen, onClose }) {
       }
     } catch (err) {
       console.error("get-credits error:", err);
-      setError("Nem sikerült betölteni az egyenleget: " + (err.response?.data?.message || err.message));
+      setError("Failed to load your balance: " + (err.response?.data?.message || err.message));
     }
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -195,7 +195,7 @@ export default function CreditTopup({ isOpen, onClose }) {
         }, 2500);
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Hiba történt a feltöltés során");
+      setError(err.response?.data?.message || "An error occurred while topping up credits");
     } finally {
       setLoading(false);
     }
@@ -228,10 +228,10 @@ export default function CreditTopup({ isOpen, onClose }) {
             </div>
             <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-primary">Credits</p>
             <h2 className="text-3xl font-black italic tracking-tighter text-white">
-              Kredit Feltöltés.
+              Top Up Credits.
             </h2>
             <p className="mt-2 max-w-md text-sm font-bold leading-relaxed text-gray-500">
-              Válassz egy csomagot a kredit egyenleged bővítéséhez.
+              Choose a package to add credits to your balance.
             </p>
           </div>
 
@@ -248,12 +248,12 @@ export default function CreditTopup({ isOpen, onClose }) {
             <div className="absolute -right-12 -top-12 h-32 w-32 rounded-full bg-primary/20 blur-3xl" />
             <div className="relative flex items-center justify-between gap-4">
               <div>
-                <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-gray-500">Jelenlegi egyenleg</p>
+                <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-gray-500">Current balance</p>
                 <div className="flex items-baseline gap-2">
                   <span className="text-4xl font-black italic leading-none tracking-tighter text-white">
                     <AnimatedNumber value={credits} />
                   </span>
-                  <span className="text-sm font-black uppercase tracking-widest text-primary">kredit</span>
+                  <span className="text-sm font-black uppercase tracking-widest text-primary">credits</span>
                 </div>
               </div>
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 text-primary">
@@ -266,9 +266,9 @@ export default function CreditTopup({ isOpen, onClose }) {
             <div className="mb-5 flex items-center gap-3 rounded-2xl border border-green-500/30 bg-green-500/10 p-4">
               <CheckCircle size={22} className="text-green-400" />
               <div>
-                <p className="text-sm font-black text-green-300">Sikeres feltöltés!</p>
+                <p className="text-sm font-black text-green-300">Top-up successful!</p>
                 <p className="text-xs font-bold text-green-300/80">
-                  +{successPkg.amount.toLocaleString("hu-HU")} kredit hozzáadva
+                  +{successPkg.amount.toLocaleString("en-US")} credits added
                 </p>
               </div>
             </div>
@@ -280,7 +280,7 @@ export default function CreditTopup({ isOpen, onClose }) {
             </div>
           )}
 
-          <p className="mb-4 text-[10px] font-black uppercase tracking-[0.25em] text-gray-500">Válassz csomagot</p>
+          <p className="mb-4 text-[10px] font-black uppercase tracking-[0.25em] text-gray-500">Choose a package</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {PACKAGES.map((pkg) => {
               const Icon = pkg.icon;
@@ -304,7 +304,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                 >
                   {isDisabled && (
                     <div className="absolute right-4 top-3 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-gray-300">
-                      Már igénybe vetted
+                      Already claimed
                     </div>
                   )}
 
@@ -323,11 +323,11 @@ export default function CreditTopup({ isOpen, onClose }) {
 
                   <p className="mb-1 text-base font-black text-white">{pkg.name}</p>
                   <p className="mb-2 text-3xl font-black italic tracking-tighter text-primary">
-                    {pkg.amount.toLocaleString("hu-HU")}
-                    <span className="ml-1 text-xs not-italic tracking-widest text-gray-500">kr</span>
+                    {pkg.amount.toLocaleString("en-US")}
+                    <span className="ml-1 text-xs not-italic tracking-widest text-gray-500">cr</span>
                   </p>
                   <div className="flex items-center justify-between gap-3">
-                    <p className={`text-sm font-black ${pkg.price === "Ingyenes" ? "text-green-400" : "text-gray-400"}`}>
+                    <p className={`text-sm font-black ${pkg.price === "Free" ? "text-green-400" : "text-gray-400"}`}>
                       {pkg.price}
                     </p>
                     <p className="text-[10px] font-bold text-gray-600">{pkg.perCredit}/cr</p>
@@ -355,17 +355,17 @@ export default function CreditTopup({ isOpen, onClose }) {
             {loading ? (
               <>
                 <div className="h-5 w-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                <span>Feltöltés folyamatban...</span>
+                <span>Top-up in progress...</span>
               </>
             ) : selectedPkgData ? (
               <>
                 <Zap size={18} />
                 <span>
-                  {selectedPkgData.amount.toLocaleString("hu-HU")} kredit hozzáadása - {selectedPkgData.price}
+                  Add {selectedPkgData.amount.toLocaleString("en-US")} credits - {selectedPkgData.price}
                 </span>
               </>
             ) : (
-              <span>Válassz egy csomagot</span>
+              <span>Select a package</span>
             )}
           </button>
 
@@ -376,7 +376,7 @@ export default function CreditTopup({ isOpen, onClose }) {
             >
               <span className="flex items-center gap-2">
                 <Clock size={16} />
-                Tranzakció előzmények
+                Transaction history
               </span>
               {fetchingHistory ? (
                 <div className="h-4 w-4 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
@@ -391,7 +391,7 @@ export default function CreditTopup({ isOpen, onClose }) {
               <div className="mt-2 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] animate-credit-modal-in">
                 {transactions.length === 0 ? (
                   <div className="p-6 text-center text-sm font-bold text-gray-600">
-                    Nincs tranzakció előzmény
+                    No transaction history
                   </div>
                 ) : (
                   transactions.map((tx, i) => (
@@ -406,10 +406,10 @@ export default function CreditTopup({ isOpen, onClose }) {
                           <Zap size={15} />
                         </div>
                         <div>
-                          <p className="text-sm font-black text-gray-200">{tx.packageName} csomag</p>
+                          <p className="text-sm font-black text-gray-200">{tx.packageName} package</p>
                           <p className="text-xs font-bold text-gray-600">
                             {tx.createdAt
-                              ? new Date(tx.createdAt).toLocaleDateString("hu-HU", {
+                              ? new Date(tx.createdAt).toLocaleDateString("en-US", {
                                   year: "numeric",
                                   month: "short",
                                   day: "numeric",
@@ -421,7 +421,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-black text-green-400">+{tx.amount?.toLocaleString("hu-HU")}</p>
+                        <p className="text-sm font-black text-green-400">+{tx.amount?.toLocaleString("en-US")}</p>
                         <p className="text-xs font-bold text-gray-600">{tx.price}</p>
                       </div>
                     </div>
