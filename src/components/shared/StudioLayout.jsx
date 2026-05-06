@@ -78,7 +78,10 @@ export default function StudioLayout({
 
   // ── Responsive widths ────────────────────────────────────────────────────
   const getL1Width = () => {
-    if (isMobile) return typeof window !== 'undefined' ? window.innerWidth - 72 : 248;
+    if (isMobile) {
+      const viewport = typeof window !== 'undefined' ? window.innerWidth : 320;
+      return Math.min(Math.max(viewport - 12, 280), viewport);
+    }
     if (isTablet) return 280;
     return leftWidth;
   };
@@ -87,7 +90,7 @@ export default function StudioLayout({
       const mobileFullWidth = typeof window !== 'undefined' ? window.innerWidth : 320;
       // Respect compact toolstrip-only mobile layouts (e.g. gallery/history mode).
       if (leftSecondaryWidth <= 96) return leftSecondaryWidth;
-      return mobileFullWidth;
+      return Math.min(Math.max(mobileFullWidth - 8, 280), mobileFullWidth);
     }
     if (isTablet) {
       // Respect compact toolstrip-only tablet layouts (e.g. gallery/history mode).
@@ -97,7 +100,10 @@ export default function StudioLayout({
     return leftSecondaryWidth;
   };
   const getRWidth = () => {
-    if (isMobile) return typeof window !== 'undefined' ? window.innerWidth - 72 : 248;
+    if (isMobile) {
+      const viewport = typeof window !== 'undefined' ? window.innerWidth : 320;
+      return Math.min(Math.max(viewport - 12, 280), viewport);
+    }
     if (isTablet) return Math.min(typeof window !== 'undefined' ? window.innerWidth * 0.55 : 400, 400);
     return rightWidth;
   };

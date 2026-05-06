@@ -56,4 +56,29 @@ assert(
   "Marketplace 3D previews should prefer server-provided protected model URLs when available",
 );
 
+assert(
+  marketplaceSource.includes("if (asset.type === '3d' && !large && (cardPreviewUrl || asset.modelPreviewUrl || asset.modelUrl))"),
+  "Marketplace cards should try a 3D preview thumbnail whenever a preview image or protected model URL is available",
+);
+
+assert(
+  marketplaceSource.includes("<AssetCard key={asset.id} asset={hydrateOwned(asset)} onOpen={openDetail} user={user} />"),
+  "Marketplace asset cards should receive the current user context so 3D preview fallbacks stay consistent",
+);
+
+assert(
+  marketplaceSource.includes("function ResolvedModelThumb"),
+  "Marketplace should centralize resilient 3D thumbnail loading for both history rows and marketplace cards",
+);
+
+assert(
+  marketplaceSource.includes("fetchModelData(modelUrl, getToken, taskId)"),
+  "Marketplace 3D thumbnails should fall back to generating an image from the protected model when preview URLs fail",
+);
+
+assert(
+  marketplaceSource.includes("onError={() => setImageFailed(true)}"),
+  "Marketplace 3D previews should recover from broken preview images instead of leaving a broken image tag on screen",
+);
+
 console.log("marketplace3dPreview assertions passed");

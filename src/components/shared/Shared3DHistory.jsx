@@ -68,8 +68,8 @@ function SectionHeader({ label, icon: Icon, typeColor, count }) {
   );
 }
 
-/* ─── Empty state with CSS particle dots ────────────────────────────────── */
-function EmptyState({ accent, message }) {
+/* ─── Empty / loading state with CSS particle dots ─────────────────────── */
+function EmptyState({ accent, message, isLoading = false, icon: Icon = Box }) {
   const dots = useMemo(() => Array.from({ length: 9 }, (_, i) => i), []);
   return (
     <div style={{
@@ -90,22 +90,41 @@ function EmptyState({ accent, message }) {
               borderRadius: "50%",
               background: accent,
               left: x - 1.5, top: y - 1.5,
-              animation: `arch-pulse-dot ${1.4 + i * 0.15}s ease-in-out infinite`,
-              animationDelay: `${i * 0.15}s`,
+              animation: isLoading ? `arch-pulse-dot ${1.4 + i * 0.15}s ease-in-out infinite` : "none",
+              animationDelay: isLoading ? `${i * 0.15}s` : "0s",
+              opacity: isLoading ? 0.28 : 0.72,
+              transform: isLoading ? undefined : "scale(1.15)",
+              boxShadow: isLoading ? `0 0 8px ${accent}66` : `0 0 10px ${accent}55`,
             }} />
           );
         })}
+        <div style={{
+          position: "absolute",
+          inset: 14,
+          borderRadius: "50%",
+          border: `1px solid ${isLoading ? `${accent}30` : `${accent}40`}`,
+          background: `radial-gradient(circle at 50% 50%, ${isLoading ? `${accent}10` : `${accent}14`}, transparent 72%)`,
+          boxShadow: isLoading ? `0 0 18px ${accent}18` : `0 0 24px ${accent}1f`,
+        }} />
         {/* Center icon */}
         <div style={{
           position: "absolute", inset: 0,
           display: "flex", alignItems: "center", justifyContent: "center",
         }}>
-          <Box style={{ width: 20, height: 20, color: accent, opacity: 0.25 }} />
+          <Icon style={{
+            width: 20,
+            height: 20,
+            color: accent,
+            opacity: isLoading ? 0.42 : 0.9,
+            filter: isLoading ? "none" : `drop-shadow(0 0 10px ${accent}44)`,
+          }} />
         </div>
       </div>
       <p style={{
         fontFamily: "'Rajdhani', sans-serif",
-        color: "rgba(255,255,255,0.2)", fontSize: 10, fontWeight: 600,
+        color: isLoading ? "rgba(255,255,255,0.32)" : `${accent}dd`,
+        textShadow: isLoading ? "none" : `0 0 16px ${accent}22`,
+        fontSize: 10, fontWeight: 700,
         textTransform: "uppercase", letterSpacing: "0.2em", textAlign: "center", margin: 0,
       }}>
         {message}
@@ -665,16 +684,7 @@ export default function Shared3DHistory({
       }}>
 
         {histLoad && (
-          <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
-            <div style={{ position: "relative", width: 32, height: 32 }}>
-              <div style={{
-                position: "absolute", inset: 0, borderRadius: "50%",
-                border: `1.5px solid ${accent}30`,
-                borderTop: `1.5px solid ${accent}`,
-                animation: "arch-shimmer 0.8s linear infinite",
-              }} />
-            </div>
-          </div>
+          <EmptyState accent={accent} message="Loading archive" isLoading />
         )}
 
         {!histLoad && activeTab === 'tripo' && filtHist.length === 0 && (
@@ -682,7 +692,11 @@ export default function Shared3DHistory({
         )}
 
         {!histLoad && filtHist.length === 0 && (
-          <EmptyState accent={accent} message={histQ ? "No matches found" : activeTab === 'upload' ? "No uploads yet" : "Archive empty"} />
+          <EmptyState
+            accent={activeTab === 'upload' ? '#fb7185' : histQ ? '#f59e0b' : '#ef4444'}
+            message={histQ ? "No matches found" : activeTab === 'upload' ? "No uploads yet" : "Archive empty"}
+            icon={histQ ? Search : History}
+          />
         )}
 
         {/* Tripo sections */}

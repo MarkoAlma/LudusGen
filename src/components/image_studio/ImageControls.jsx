@@ -109,7 +109,7 @@ export function GalleryPickerModal({
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className={`relative w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden ${
+        className={`relative w-[calc(100vw-1rem)] sm:w-full sm:max-w-2xl max-h-[min(80vh,42rem)] flex flex-col overflow-hidden ${
           isTripo
             ? 'rounded-[2rem] border border-white/10 bg-[#05010e]/95 shadow-[0_0_40px_rgba(138,43,226,0.18)]'
             : 'rounded-[2rem] bg-[#0a0a14] border border-white/10 shadow-2xl'
@@ -117,7 +117,7 @@ export function GalleryPickerModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className={`flex items-center justify-between px-8 py-5 ${isTripo ? 'border-b border-white/10 bg-white/[0.02]' : 'border-b border-white/5'}`}>
+        <div className={`flex items-center justify-between px-4 py-4 sm:px-8 sm:py-5 ${isTripo ? 'border-b border-white/10 bg-white/[0.02]' : 'border-b border-white/5'}`}>
           <div>
             {isTripo && (
               <p className="text-[10px] font-black uppercase tracking-[0.35em] text-cyan-300/70">Shared Image Gallery</p>
@@ -141,7 +141,7 @@ export function GalleryPickerModal({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto scrollbar-hide p-6">
+        <div className="flex-1 overflow-y-auto scrollbar-hide p-3 sm:p-6">
           {loading ? (
             <div className="flex items-center justify-center h-40">
               <Loader2 className="w-8 h-8 text-white/20 animate-spin" />
@@ -152,7 +152,7 @@ export function GalleryPickerModal({
               <p className="text-[9px] font-bold text-white/10 uppercase tracking-widest">{isTripo ? 'Generate or save images first' : 'Generate images first'}</p>
             </div>
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {images.map((img) => {
                 const isSelected = selected.some(i => i.id === img.id);
                 const isDisabled = !isSelected && selected.length >= slotsAvailable;
@@ -420,7 +420,7 @@ export default function ImageControls({
       <div className="flex-1 overflow-y-auto scrollbar-hide py-4 h-full relative z-10">
 
         {/* Section: Prompts */}
-        <div className="px-6 space-y-6 pb-6">
+        <div className="px-4 sm:px-6 space-y-5 sm:space-y-6 pb-6">
           <div className="space-y-3">
             <div className="flex items-center justify-between px-1">
               <label className="text-[9px] font-black uppercase tracking-[0.4em] text-zinc-600 italic">
@@ -533,10 +533,10 @@ export default function ImageControls({
           )}
         </div>
 
-        <div className="h-px bg-white/5 mx-6 mb-6" />
+        <div className="h-px bg-white/5 mx-4 sm:mx-6 mb-6" />
 
         {/* Section: Configuration */}
-        <div className="px-6 space-y-6 pb-24">
+        <div className="px-4 sm:px-6 space-y-5 sm:space-y-6 pb-24">
           <div className="flex items-center gap-2 px-1 mb-2">
             <Settings2 className="w-3.5 h-3.5 text-zinc-600" />
             <span className="text-[9px] font-black uppercase tracking-[0.4em] text-zinc-500 italic">Basic settings</span>
@@ -549,7 +549,7 @@ export default function ImageControls({
                 <Layers className="w-3 h-3 text-zinc-600" />
                 <span className="text-[8px] font-black text-zinc-600 uppercase tracking-widest italic">Quality</span>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 min-[360px]:grid-cols-3 gap-2">
                 {Object.entries(QUALITY_PRESETS).map(([key, p]) => (
                   <button
                     key={key}
@@ -578,7 +578,7 @@ export default function ImageControls({
                 <Maximize2 className="w-3 h-3 text-zinc-600" />
                 <span className="text-[8px] font-black text-zinc-600 uppercase tracking-widest italic">Image size and ratio</span>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 min-[360px]:grid-cols-3 gap-2">
                 {(isFlux ? FLUX_SIZES : ASPECT_RATIO_LIST).map((ar, idx) => {
                   const isActive = isFlux ? fluxSizeIdx === idx : aspectRatio === ar.value;
                   const size = isFlux ? ar : QUALITY_PRESETS[quality].sizes[ar.value];
@@ -718,7 +718,7 @@ export default function ImageControls({
       </div>
 
       {/* Generation Bar */}
-      <div className="mt-auto p-6 bg-white/[0.02] border-t border-white/5 backdrop-blur-3xl relative z-20 shadow-[0_-20px_40px_rgba(0,0,0,0.3)]">
+        <div className="mt-auto p-4 sm:p-6 bg-white/[0.02] border-t border-white/5 backdrop-blur-3xl relative z-20 shadow-[0_-20px_40px_rgba(0,0,0,0.3)]">
         <button
           onClick={onGenerate}
           disabled={isGenerating || isEnhancerBusy || !prompt.trim()}
