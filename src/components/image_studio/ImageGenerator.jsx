@@ -441,6 +441,7 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedImages, setGeneratedImages] = useState([]);
+  const [storageWarning, setStorageWarning] = useState('');
   const latestCompletedJob = useMemo(() => {
     return [...jobs]
       .filter((job) => job.panelType === 'image' && (job.status === 'done' || job.status === 'error') && job.resultImages?.length)
@@ -588,6 +589,7 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
     if (job.status === 'running' || job.status === 'queued') {
       // Futó job: NE mutass régi képet — csak a progress-t állítsd vissza
       setGeneratedImages([]);
+      setStorageWarning('');
       setIsGenerating(true);
       setGenProgress(job.progress ?? 0);
       setGenStatus(job.status === 'queued' ? 'QUEUED' : 'PROCESSING');
@@ -602,6 +604,7 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
     }
     if (job.resultImages?.length) {
       setGeneratedImages(job.resultImages);
+      setStorageWarning('');
       setGenProgress(100);
       setGenStatus('DONE');
       setGenElapsed(0);
@@ -660,6 +663,7 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
 
     setIsGenerating(true);
     setGeneratedImages([]); // Automatikusan eltünteti az előzőt
+    setStorageWarning('');
     setError(null);
     setGenProgress(0);
     setGenStatus('');
@@ -737,6 +741,7 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
           } else if (event.type === 'done') {
             const images = (event.images || []).map(normalizeGeneratedImage).filter(Boolean);
             setGeneratedImages(images);
+            setStorageWarning(Array.isArray(event.warnings) ? event.warnings.join(' ') : '');
             setGenProgress(100);
             finishImageJob(jobId, { resultImages: images });
             setSelectedJobId(jobId);
@@ -767,6 +772,7 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
 
     setIsGenerating(true);
     setGeneratedImages([]);
+    setStorageWarning('');
     setError(null);
     setGenProgress(0);
     setGenStatus('');
@@ -827,6 +833,7 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
           } else if (event.type === 'done') {
             const images = (event.images || []).map(normalizeGeneratedImage).filter(Boolean);
             setGeneratedImages(images);
+            setStorageWarning(Array.isArray(event.warnings) ? event.warnings.join(' ') : '');
             setGenProgress(100);
             finishImageJob(jobId, { resultImages: images });
             setSelectedJobId(jobId);
@@ -864,7 +871,7 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
       rightOpen={rightOpen}
       setRightOpen={setRightOpen}
       leftWidth={320}
-      leftSecondaryWidth={isMobile ? 392 : view === 'gallery' ? 72 : 392}
+      leftSecondaryWidth={isMobile ? 320 : view === 'gallery' ? 72 : 392}
       onOffsetChange={setOffsets}
       leftSidebar={globalSidebar}
       leftSecondarySidebar={
@@ -872,7 +879,7 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
           {/* Tool Strip (72px) */}
           {/* Tool Strip (72px) — 2 mód gomb */}
           <div className={isMobile
-            ? "w-full shrink-0 grid grid-cols-4 gap-2 border-b border-white/5 bg-[#030308] px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+4.5rem)]"
+            ? "w-full shrink-0 grid grid-cols-4 gap-2 border-b border-white/5 bg-[#030308] px-3 pb-3 pt-[calc(env(safe-area-inset-top,0px)+4rem)]"
             : "w-[72px] h-full flex flex-col items-center pt-6 space-y-3 border-r border-white/5 bg-[#030308]"}>
             {[
               {
@@ -937,7 +944,7 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
                 onClick={tool.onClick}
                 title={tool.label}
                 className={isMobile
-                  ? "group flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/5 bg-white/[0.02] px-2 py-2.5 transition-all duration-300 cursor-pointer"
+                  ? "group flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-white/5 bg-white/[0.02] px-1.5 py-2.5 transition-all duration-300 cursor-pointer"
                   : "group flex flex-col items-center gap-1.5 transition-all duration-300 border-none bg-transparent cursor-pointer"}
               >
                 <div
@@ -1054,10 +1061,12 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
                 const currentId = sessionStorage.getItem(`ludusgen_open_job:${userId || 'guest'}`);
                 if (currentId) removeJob(currentId);
                 setGeneratedImages([]);
+                setStorageWarning('');
                 sessionStorage.removeItem(`ludusgen_open_job:${userId || 'guest'}`);
                 setSelectedJobId(null);
               }}
               error={error}
+              warning={storageWarning}
               selectedModel={view === 'upscale' ? { ...selectedModel, color: UPSCALE_COLOR } : selectedModel}
               genProgress={genProgress}
               genStatus={genStatus}

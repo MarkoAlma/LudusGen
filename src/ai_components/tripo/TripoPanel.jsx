@@ -3,7 +3,9 @@ import React, {
   useRef,
   useCallback,
   useEffect,
+  lazy,
   useMemo,
+  Suspense,
   useContext,
   useReducer,
 } from "react";
@@ -41,23 +43,13 @@ import {
 import StudioLayout, {
   StudioLayoutContext,
 } from "../../components/shared/StudioLayout";
-import ThreeViewer from "../meshy/viewer/ThreeViewer";
-import {
-  setCameraPreset,
-  switchAnimationClip,
-} from "../meshy/viewer/threeHelpers";
 import { IconBtn, Tooltip } from "../meshy/ui/Primitives";
 import LightingControls from "../meshy/viewer/LightingControls";
-import {
-  VIEW_MODES,
-  WireframeControl,
-  RigControl,
-  BgColorPicker,
-  HistoryCard,
-} from "../trellis/.";
+import { VIEW_MODES } from "../trellis/Constants";
+import { WireframeControl } from "../trellis/WireframeControl";
+import { RigControl } from "../trellis/RigControl";
+import { BgColorPicker } from "../trellis/BgColorPicker";
 import ConfirmModal from "../trellis/ConfirmModal";
-import DownloadModal from "../trellis/DownloadModal";
-import Shared3DHistory from "../../components/shared/Shared3DHistory";
 import {
   getAnimById,
   ANIMATION_LIBRARY,
@@ -76,10 +68,6 @@ import {
 } from "./useGenerationPersist";
 
 import { useActiveTasksPoller } from "./useActiveTasksPoller";
-import {
-  checkThumbnailCache,
-  getCachedThumbnail,
-} from "../trellis/Glbthumbnail";
 import { fetchModelData } from "../trellis/utils";
 import {
   checkResolvedHistoryThumbnail,
@@ -97,6 +85,10 @@ import {
   TEXTURE_MODEL_VERSIONS,
 } from "./constants";
 import { streamTaskStatus, uploadViaTripoSts } from "./tripoTransfers";
+import {
+  API_BASE as BASE_URL,
+  uploadAsset as uploadTripoAsset,
+} from "../../api/client";
 import { resolveTripoModelUrl, resolveTripoUrlNode } from "./utils/modelUrl";
 import { estimateTripoPanelGenerationCost } from "./tripoGenerationCost";
 import {
@@ -117,15 +109,14 @@ import {
   isMultiviewUploadReady,
 } from "./multiviewUtils";
 import {
-  downloadImageHistoryZip,
-  ensureImageHistoryThumb,
   extractTripoPreviewImageUrls,
   getHistoryImageUrls,
   getModelPreviewImageUrl,
   isImageHistoryItem,
-} from "./tripoImageHistoryUtils";
+} from "./tripoImageHistoryLite";
 import { shouldAutoSelectGeneratedHistoryItem } from "./tripoAutoSelectionPolicy";
 import { buildTripoReuseState } from "./tripoReuseState";
+import { resolveViewerModeForModelChange } from "./tripoViewerModeSelection";
 import { STYLE_PREFIX } from "./tripoStylePresets";
 import Segment from "./Segment";
 import Retopo from "./Retopo";
@@ -149,8 +140,9 @@ import toast from "react-hot-toast";
 
 /* ─── constants ─────────────────────────────────────────────────────── */
 const PAGE_SIZE = 10;
-import { API_BASE as BASE_URL } from "../../config.js";
-
+const ThreeViewer = lazy(() => import("../meshy/viewer/ThreeViewer"));
+const Shared3DHistory = lazy(() => import("../../components/shared/Shared3DHistory"));
+const DownloadModal = lazy(() => import("../trellis/DownloadModal"));
 const POLL_MS = 2500;
 const POLL_MAX = 500;
 const MODEL_PROXY_TERMINAL_STATUSES = new Set([401, 403, 404, 410]);
@@ -169,6 +161,31 @@ function getModelHistoryThumbnailCacheKey(modelUrl) {
   return (
     getHistoryThumbnailCacheKey({ model_url: modelUrl }) || modelUrl || null
   );
+}
+
+async function getCachedThumbnailDeferred(...args) {
+  const { getCachedThumbnail } = await import("../trellis/Glbthumbnail");
+  return getCachedThumbnail(...args);
+}
+
+async function setCameraPresetDeferred(...args) {
+  const { setCameraPreset } = await import("../meshy/viewer/threeHelpers");
+  return setCameraPreset(...args);
+}
+
+async function switchAnimationClipDeferred(...args) {
+  const { switchAnimationClip } = await import("../meshy/viewer/threeHelpers");
+  return switchAnimationClip(...args);
+}
+
+async function ensureImageHistoryThumb(...args) {
+  const { ensureImageHistoryThumb: run } = await import("./tripoImageHistoryUtils");
+  return run(...args);
+}
+
+async function downloadImageHistoryZip(...args) {
+  const { downloadImageHistoryZip: run } = await import("./tripoImageHistoryUtils");
+  return run(...args);
 }
 
 function buildPreviewHistoryFields(previewUrls) {
@@ -234,7 +251,7 @@ async function fetchSelectedHistoryTaskPreviewImageUrl(taskId, getIdToken) {
 
 // Module-level store: survives TripoPanel unmount/remount within the same session tab.
 // Replaces sessionStorage — avoids stale URLs on tab duplication and is invisible to React lifecycle.
-let _pendingModel = null; // { url: string, taskId: string } | null
+let _pendingModel = null; // { url: string, taskId: string, mode?: string } | null
 let _selHistId = null; // string | null
 
 const NAV = [
@@ -412,6 +429,19 @@ const CSS = `
   .anim-spin { animation: spin 1s linear infinite; }
   .fade-up   { animation: fadeUp 0.18s ease forwards; }
   .tp-viewport canvas { position: relative !important; z-index: 0 !important; }
+  .tp-mobile-top-hud,
+  .tp-compact-bottom-hud {
+    scrollbar-width:none;
+    -ms-overflow-style:none;
+  }
+  .tp-mobile-top-hud::-webkit-scrollbar,
+  .tp-compact-bottom-hud::-webkit-scrollbar {
+    display:none;
+  }
+  .tp-mobile-top-hud > div,
+  .tp-compact-bottom-hud > div {
+    flex-wrap:nowrap !important;
+  }
   .tp-side-shell { position:relative; isolation:isolate; display:flex; flex-direction:row; background:linear-gradient(180deg,rgba(4,3,10,0.985),rgba(5,7,14,0.995)); border-right:1px solid rgba(255,255,255,0.08); box-shadow:18px 0 44px rgba(0,0,0,0.34); }
   .tp-side-shell::before { content:''; position:absolute; inset:0; pointer-events:none; z-index:-1; background:linear-gradient(180deg,rgba(3,0,10,0.92),rgba(3,7,18,0.88)); opacity:0.18; }
   .tp-side-shell::after { content:''; position:absolute; inset:0; pointer-events:none; z-index:1; background:linear-gradient(180deg,rgba(255,255,255,0.03),transparent 16%,transparent 84%,rgba(255,255,255,0.02)); opacity:0.32; }
@@ -1558,49 +1588,90 @@ const CSS = `
     box-shadow:none !important;
   }
   .tp-generation-dock {
-    padding:10px 14px 14px !important;
+    padding:12px 14px 14px !important;
     border-top:1px solid rgba(255,255,255,0.07) !important;
-    background:linear-gradient(180deg,rgba(3,7,18,0.02),rgba(255,255,255,0.02)) !important;
-    box-shadow:none !important;
+    background:linear-gradient(180deg,rgba(3,7,18,0.04),rgba(3,0,10,0.46)) !important;
+    box-shadow:0 -18px 42px rgba(0,229,255,0.06) !important;
   }
   .tp-generation-card {
-    border:1px solid rgba(255,255,255,0.08) !important;
-    border-radius:20px !important;
-    background:rgba(255,255,255,0.03) !important;
-    box-shadow:none !important;
+    border:none !important;
+    border-radius:22px !important;
+    background:
+      radial-gradient(120% 140% at 0% 0%, rgba(138,43,226,0.12), transparent 58%),
+      radial-gradient(120% 140% at 100% 100%, rgba(0,229,255,0.10), transparent 60%),
+      linear-gradient(180deg, rgba(8,10,18,0.62), rgba(6,8,14,0.42)) !important;
+    box-shadow:0 16px 38px rgba(0,0,0,0.26),0 0 26px rgba(138,43,226,0.10) !important;
     overflow:hidden !important;
   }
   .tp-generation-card > div:first-child {
     display:none !important;
   }
+  .tp-generation-card .tp-asset-name-label {
+    color:rgba(139,220,255,0.95) !important;
+    font-size:10px !important;
+    font-weight:950 !important;
+    letter-spacing:0.24em !important;
+    text-shadow:0 0 14px rgba(0,229,255,0.26) !important;
+  }
   .tp-generation-card .tp-asset-name-input {
-    height:48px !important;
-    border-radius:16px !important;
-    border:1px solid rgba(255,255,255,0.10) !important;
-    background:rgba(255,255,255,0.03) !important;
-    box-shadow:none !important;
-    padding:0 18px !important;
+    height:56px !important;
+    border-radius:18px !important;
+    border:none !important;
+    background:linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03)) !important;
+    box-shadow:
+      inset 0 0 0 1px rgba(255,255,255,0.07),
+      inset 0 -1px 0 rgba(139,220,255,0.30),
+      0 12px 24px rgba(0,0,0,0.22) !important;
+    padding:0 20px !important;
     color:#f8fafc !important;
-    font-size:12px !important;
-    font-weight:850 !important;
-    letter-spacing:0.04em !important;
+    font-size:14px !important;
+    font-weight:900 !important;
+    letter-spacing:0.02em !important;
+  }
+  .tp-generation-card .tp-asset-name-input::placeholder {
+    color:rgba(203,213,225,0.46) !important;
+  }
+  .tp-generation-card .tp-asset-name-input:focus {
+    border:none !important;
+    background:linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)) !important;
+    box-shadow:
+      inset 0 0 0 1px rgba(255,255,255,0.10),
+      inset 0 -2px 0 rgba(0,229,255,0.52),
+      0 0 0 3px rgba(0,229,255,0.11),
+      0 16px 30px rgba(0,0,0,0.24) !important;
   }
   .tp-generation-card .tp-gen-btn {
-    min-height:54px !important;
-    border-radius:16px !important;
-    border:1px solid rgba(255,255,255,0.08) !important;
-    box-shadow:none !important;
-    background:rgba(255,255,255,0.04) !important;
+    min-height:58px !important;
+    border-radius:18px !important;
+    border:none !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.10),0 12px 24px rgba(0,0,0,0.24) !important;
+    background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)) !important;
+    color:#dbeafe !important;
+    transition:transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease !important;
   }
   .tp-generation-card .tp-gen-btn.go {
-    background:linear-gradient(180deg,rgba(138,43,226,0.22),rgba(124,58,237,0.16)) !important;
-    color:#f8fafc !important;
+    background:linear-gradient(120deg,#2a1068 0%,#7c3aed 38%,#2f8cff 68%,#00e5ff 100%) !important;
+    color:#ffffff !important;
     animation:none !important;
+    border:none !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.28),
+      0 18px 38px rgba(0,0,0,0.30),
+      0 0 34px rgba(47,140,255,0.28) !important;
+  }
+  .tp-generation-card .tp-gen-btn.go:hover:not(:disabled) {
+    transform:translateY(-1px) !important;
+    filter:saturate(1.08) brightness(1.03) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.34),
+      0 22px 42px rgba(0,0,0,0.36),
+      0 0 42px rgba(47,140,255,0.34) !important;
   }
   .tp-generation-card .tp-gen-btn.no {
-    background:rgba(255,255,255,0.025) !important;
-    border:1px solid rgba(255,255,255,0.07) !important;
-    color:rgba(148,163,184,0.50) !important;
+    background:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)) !important;
+    border:none !important;
+    color:rgba(148,163,184,0.70) !important;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06),0 8px 16px rgba(0,0,0,0.18) !important;
   }
   .tp-generation-card .tp-export-btn {
     width:100% !important;
@@ -1611,6 +1682,55 @@ const CSS = `
     background:rgba(255,255,255,0.02) !important;
     box-shadow:none !important;
     color:rgba(203,213,225,0.60) !important;
+  }
+
+  @media (max-width: 640px) {
+    .tp-mobile-top-hud {
+      min-height:52px !important;
+      justify-content:flex-start !important;
+      gap:8px !important;
+      padding-left:8px !important;
+      padding-right:56px !important;
+      scroll-padding-right:56px;
+    }
+    .tp-mobile-top-hud > div {
+      min-width:max-content !important;
+    }
+    .tp-mobile-top-hud button {
+      min-width:44px;
+      min-height:36px;
+    }
+    .tp-compact-bottom-hud {
+      min-height:56px !important;
+      justify-content:flex-start !important;
+      padding-left:8px !important;
+      padding-right:8px !important;
+    }
+    .tp-generation-dock {
+      padding:8px !important;
+    }
+    .tp-generation-card {
+      border-radius:18px !important;
+    }
+  }
+
+  @media (max-width: 360px) {
+    .tp-generation-card .tp-asset-name-label {
+      font-size:8px !important;
+      letter-spacing:0.14em !important;
+    }
+    .tp-generation-card .tp-asset-name-input {
+      height:48px !important;
+      border-radius:16px !important;
+      padding:0 14px !important;
+      font-size:12px !important;
+    }
+    .tp-generation-card .tp-gen-btn {
+      min-height:52px !important;
+      border-radius:16px !important;
+      font-size:11px !important;
+      letter-spacing:0.10em !important;
+    }
   }
 
   /* UX stability patch: segmented controls (source mode + quality/topology) */
@@ -2095,10 +2215,8 @@ function logFrontendDebug(label, payload) {
   if (!import.meta.env.DEV || import.meta.env.VITE_TRIPO_DEBUG !== "true")
     return;
   try {
-    console.log(label, JSON.parse(JSON.stringify(payload)));
-  } catch {
-    console.log(label, payload);
-  }
+      } catch {
+      }
 }
 
 function formatApiError(data, fallback = "API error") {
@@ -2386,19 +2504,19 @@ export default function TripoPanel({
   const [lightMode, setLightMode] = useState("studio");
   const [showGrid, setShowGrid] = useState(true);
   const [autoSpin, setAutoSpin] = useState(true);
-  const [bgColor, setBgColor] = useState("default");
+  const [bgColor, setBgColor] = useState("grayish");
   const [wireOv, setWireOv] = useState(false);
   const [wireOp, setWireOp] = useState(0.22);
   const [wireC, setWireC] = useState("#ffffff");
   const [showRig, setShowRig] = useState(false);
   const [animClips, setAnimClips] = useState([]);
   const [activeClipIdx, setActiveClipIdx] = useState(0);
-  const [lStr, setLStr] = useState(1.0);
+  const [lStr, setLStr] = useState(1.4);
   const [lRot, setLRot] = useState(0);
   const [lElev, setLElev] = useState(45);
   const [lAutoR, setLAutoR] = useState(false);
   const [lAutoS, setLAutoS] = useState(0.5);
-  const [dramC, setDramC] = useState("#4400ff");
+  const [dramC, setDramC] = useState("#ffffff");
   const [gc1, setGc1] = useState("#1e1e3a");
   const [gc2, setGc2] = useState("#111128");
   const [segmentProcessing, setSegmentProcessing] = useState(false);
@@ -2430,13 +2548,20 @@ export default function TripoPanel({
     if (!pending) return;
     _pendingModel = null;
     if (!pending.url) return;
-    setLoadingId(null);
-    setModelUrl(pending.url);
     setGenStatus("succeeded");
-    if (pending.taskId) {
-      const pendingHistId = `tripo_${pending.taskId}`;
-      setViewerHistId(pendingHistId);
-    }
+    const pendingHistId = pending.taskId
+      ? `tripo_${pending.taskId}`
+      : `tripo_restore_${Date.now()}`;
+    const restoreItem = {
+      id: pendingHistId,
+      taskId: pending.taskId || null,
+      model_url: pending.url,
+      status: "succeeded",
+      source: "tripo",
+      ...(pending.mode ? { mode: pending.mode } : {}),
+    };
+    setViewerHistId(pendingHistId);
+    void loadHistoryIntoViewer(restoreItem, { showLoading: true });
   }, []);
 
   useEffect(() => {
@@ -2579,8 +2704,6 @@ export default function TripoPanel({
         baseItem?.thumbnail ||
         baseItem?.thumbnail_url ||
         checkResolvedHistoryThumbnail(baseItem) ||
-        checkThumbnailCache(thumbnailCacheKey) ||
-        checkThumbnailCache(baseItem?.model_url) ||
         null,
     };
   }, [
@@ -3012,10 +3135,9 @@ export default function TripoPanel({
         if (res.ok) {
           localStorage.setItem(CLEANUP_KEY, String(Date.now()));
           const d = await res.json();
-          if (d.deleted > 0)
-            console.log(
-              `[TripoPanel] Cleaned up ${d.deleted} expired history items`,
-            );
+          if (d.deleted > 0) {
+            console.log("[TripoPanel] Cleaned up " + d.deleted + " expired history items.");
+          }
         }
         // 401/403 = token not valid yet, silently skip
       } catch (e) {
@@ -3435,22 +3557,7 @@ export default function TripoPanel({
       setAssetUploading(true);
       const instanceId = Math.random().toString(36).substring(2, 9);
       try {
-        const uploadedFile = await uploadViaTripoSts({
-          getIdToken,
-          kind: "model",
-          file,
-        });
-        const headers = await authH();
-        const res = await fetch(BASE_URL + "/api/tripo/assets/import", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            file: uploadedFile,
-            filename: file.name,
-            fileSize: file.size,
-          }),
-        });
-        const d = await res.json();
+        const d = await uploadTripoAsset(file, getIdToken);
         if (!d.success)
           throw new Error(formatApiError(d, "Asset upload failed"));
         toast.success(`Asset uploaded: ${file.name}`);
@@ -3903,7 +4010,7 @@ export default function TripoPanel({
             if (sd.modelUrl && blob) {
               try {
                 const buf = await fetch(blob).then((r) => r.arrayBuffer());
-                await getCachedThumbnail(
+                await getCachedThumbnailDeferred(
                   buf,
                   { width: 280, height: 280, resourcePath: sd.modelUrl },
                   getModelHistoryThumbnailCacheKey(sd.modelUrl),
@@ -3964,7 +4071,7 @@ export default function TripoPanel({
             if (rawUrl && blob) {
               try {
                 const buf = await fetch(blob).then((r) => r.arrayBuffer());
-                await getCachedThumbnail(
+                await getCachedThumbnailDeferred(
                   buf,
                   { width: 280, height: 280, resourcePath: rawUrl },
                   getModelHistoryThumbnailCacheKey(rawUrl),
@@ -4057,7 +4164,7 @@ export default function TripoPanel({
             if (rawUrl && blob) {
               try {
                 const buf = await fetch(blob).then((r) => r.arrayBuffer());
-                await getCachedThumbnail(
+                await getCachedThumbnailDeferred(
                   buf,
                   { width: 280, height: 280, resourcePath: rawUrl },
                   getModelHistoryThumbnailCacheKey(rawUrl),
@@ -4343,7 +4450,9 @@ export default function TripoPanel({
       setGenStatus(item.status);
       setSegmentProcessing(false);
       setSegmentHighlight(false);
-      setViewMode(item?.mode === "segment" ? "segment" : "uv");
+      setViewMode((currentMode) =>
+        resolveViewerModeForModelChange(currentMode, item?.mode),
+      );
 
       if (item.model_url) {
         try {
@@ -4408,8 +4517,6 @@ export default function TripoPanel({
           item?.previewThumbnail ||
           item?.thumbnail ||
           item?.thumbnail_url ||
-          checkThumbnailCache(getHistoryThumbnailCacheKey(item)) ||
-          checkThumbnailCache(item?.model_url) ||
           null,
       );
       setSelHistId(item.id);
@@ -4437,7 +4544,9 @@ export default function TripoPanel({
         );
       setSegmentHighlight(false);
       if (!isImageSet) {
-        setViewMode(item?.mode === "segment" ? "segment" : "uv");
+        setViewMode((currentMode) =>
+          resolveViewerModeForModelChange(currentMode, item?.mode),
+        );
       }
 
       if (item?.taskId) {
@@ -5539,7 +5648,9 @@ export default function TripoPanel({
         prevUrl.current = nextViewerUrl;
         setGenStatus("succeeded");
         setSegmentHighlight(false);
-        setViewMode(inst.mode === "segment" ? "segment" : "uv");
+        setViewMode((currentMode) =>
+          resolveViewerModeForModelChange(currentMode, inst.mode),
+        );
       }
 
       if (blobUrl) {
@@ -5547,7 +5658,7 @@ export default function TripoPanel({
         if (resolvedModelUrl) {
           try {
             const buf = await fetch(blobUrl).then((r) => r.arrayBuffer());
-            await getCachedThumbnail(
+            await getCachedThumbnailDeferred(
               buf,
               { width: 280, height: 280, resourcePath: resolvedModelUrl },
               getModelHistoryThumbnailCacheKey(resolvedModelUrl),
@@ -5650,7 +5761,11 @@ export default function TripoPanel({
       // Persist the durable Firestore URL so TripoPanel can load it on next mount.
       // Blob URLs are revoked on unmount and must not be stored here.
       if (resolvedModelUrl) {
-        _pendingModel = { url: resolvedModelUrl, taskId: inst.taskId };
+        _pendingModel = {
+          url: resolvedModelUrl,
+          taskId: inst.taskId,
+          mode: inst.mode,
+        };
       }
 
       refreshCredits?.();
@@ -6040,22 +6155,27 @@ export default function TripoPanel({
     }
   }, [activeTaskId]);
 
-  const camP = useCallback((p) => {
+  const camP = useCallback(async (p) => {
     if (sceneRef.current) {
-      setCameraPreset(sceneRef.current, p);
+      await setCameraPresetDeferred(sceneRef.current, p);
       setAutoSpin(p === "reset");
       sceneRef.current.autoSpin = p === "reset";
     }
   }, []);
+
+  const handleViewModeChange = useCallback((nextMode) => {
+    setViewMode(nextMode);
+    if (nextMode !== "segment") setSegmentHighlight(false);
+  }, [setSegmentHighlight]);
 
   const handleAnimClipsDetected = useCallback((clips) => {
     setAnimClips(clips);
     setActiveClipIdx(0);
   }, []);
 
-  const handleSwitchClip = useCallback((idx) => {
+  const handleSwitchClip = useCallback(async (idx) => {
     if (sceneRef.current) {
-      switchAnimationClip(sceneRef.current, idx);
+      await switchAnimationClipDeferred(sceneRef.current, idx);
       setActiveClipIdx(idx);
     }
   }, []);
@@ -6307,11 +6427,9 @@ export default function TripoPanel({
               )}
             </div>
             <div className="tp-panel-scroll flex-1 overflow-y-auto tp-scroll">
-              <div
-                className="tp-workflow-page"
-                style={mode !== "generate" ? { display: "none" } : undefined}
-              >
-                <GeneratePanel
+              {mode === "generate" && (
+                <div className="tp-workflow-page">
+                  <GeneratePanel
                   genTab={genTab}
                   setGenTab={setGenTab}
                   modelVer={modelVer}
@@ -6369,13 +6487,12 @@ export default function TripoPanel({
                   onStyleToggle={handleStyleToggle}
                   aiSuggestedNeg={aiSuggestedNeg}
                   setAiSuggestedNeg={setAiSuggestedNeg}
-                />
-              </div>
-              <div
-                className="tp-workflow-page"
-                style={mode !== "views" ? { display: "none" } : undefined}
-              >
-                <MultiviewImagesPanel
+                  />
+                </div>
+              )}
+              {mode === "views" && (
+                <div className="tp-workflow-page">
+                  <MultiviewImagesPanel
                   mode={multiviewImageMode}
                   setMode={setMultiviewImageMode}
                   prompt={prompt}
@@ -6402,13 +6519,12 @@ export default function TripoPanel({
                   editView={multiviewEditView}
                   setEditView={setMultiviewEditView}
                   getIdToken={getIdToken}
-                />
-              </div>
-              <div
-                className="tp-workflow-page"
-                style={mode !== "segment" ? { display: "none" } : undefined}
-              >
-                <Segment
+                  />
+                </div>
+              )}
+              {mode === "segment" && (
+                <div className="tp-workflow-page">
+                  <Segment
                   segSub={segSub}
                   activeTaskId={activeTaskId}
                   isRiggedInput={isRiggedInput}
@@ -6416,13 +6532,12 @@ export default function TripoPanel({
                   isGeneratedInParts={isGeneratedInParts}
                   isFillPartsCompatible={isFillPartsCompatible}
                   color={modeMeta.accent}
-                />
-              </div>
-              <div
-                className="tp-workflow-page"
-                style={mode !== "retopo" ? { display: "none" } : undefined}
-              >
-                <Retopo
+                  />
+                </div>
+              )}
+              {mode === "retopo" && (
+                <div className="tp-workflow-page">
+                  <Retopo
                   quad={quadMesh}
                   setQuad={setQuadMesh}
                   smartLowPoly={smartLowPoly}
@@ -6435,13 +6550,12 @@ export default function TripoPanel({
                   setPivotToBottom={setPivotToBottom}
                   activeTaskId={activeTaskId}
                   color={modeMeta.accent}
-                />
-              </div>
-              <div
-                className="tp-workflow-page"
-                style={mode !== "texture" ? { display: "none" } : undefined}
-              >
-                <Texture
+                  />
+                </div>
+              )}
+              {mode === "texture" && (
+                <div className="tp-workflow-page">
+                  <Texture
                   mode={texSub === "paint" ? "texture_edit" : "texture"}
                   activeTaskId={
                     texSub === "paint"
@@ -6505,13 +6619,12 @@ export default function TripoPanel({
                   onClearPaint={() => sceneRef.current?.clearPaint()}
                   paintModeDisabled={TRIPO_PAINT_MODE_DISABLED}
                   paintModeDisabledMessage={TRIPO_PAINT_MODE_DISABLED_MESSAGE}
-                />
-              </div>
-              <div
-                className="tp-workflow-page"
-                style={mode !== "animate" ? { display: "none" } : undefined}
-              >
-                <Animate
+                  />
+                </div>
+              )}
+              {mode === "animate" && (
+                <div className="tp-workflow-page">
+                  <Animate
                   animId={animId}
                   activeTaskId={activeTaskId}
                   animSearch={animSearch}
@@ -6543,8 +6656,9 @@ export default function TripoPanel({
                   animAnimateInPlace={animAnimateInPlace}
                   setAnimAnimateInPlace={setAnimAnimateInPlace}
                   color={modeMeta.accent}
-                />
-              </div>
+                  />
+                </div>
+              )}
               {mode === "refine" && (
                 <div className="tp-workflow-page">
                   {activeTaskId && (
@@ -6747,70 +6861,21 @@ export default function TripoPanel({
               style={{ padding: "6px 10px 10px", flexShrink: 0 }}
             >
               <div
-                className="tp-action-card tp-generation-card"
-                style={{
-                  position: "relative",
-                  borderRadius: 12,
-                  background:
-                    "linear-gradient(160deg,rgba(255,255,255,0.075),rgba(255,255,255,0.030))",
-                  border: "1px solid rgba(255,255,255,0.08)",
-                  overflow: "hidden",
-                  borderLeft: "1px solid rgba(47,140,255,0.34)",
-                  boxShadow:
-                    "0 18px 42px rgba(0,0,0,0.26), 0 0 34px rgba(47,140,255,0.11)",
-                }}
+                className="glass-panel p-3 flex flex-col gap-3 relative overflow-hidden bg-white/[0.02]"
               >
-                <div
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: 140,
-                    height: 70,
-                    background:
-                      "radial-gradient(ellipse at 0% 0%, rgba(47,140,255,0.16) 0%, transparent 70%)",
-                    pointerEvents: "none",
-                  }}
-                />
+                <div className="pointer-events-none absolute -top-10 -left-10 w-40 h-40 bg-sky-400/10 blur-[50px] rounded-full" />
+                <div className="pointer-events-none absolute -bottom-10 -right-10 w-40 h-40 bg-purple-500/10 blur-[50px] rounded-full" />
 
                 {/* Model name row */}
-                <div
-                  style={{
-                    padding: "10px 12px 0",
-                    position: "relative",
-                    zIndex: 1,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      marginBottom: 8,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 8,
-                        fontWeight: 700,
-                        color: "rgba(139,220,255,0.88)",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.18em",
-                        fontFamily: "'JetBrains Mono', monospace",
-                      }}
-                    >
+                <div className="relative z-10 flex flex-col gap-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-sky-200/80">
                       ASSET NAME
                     </span>
-                    <div
-                      style={{
-                        flex: 1,
-                        height: 1,
-                        background: "rgba(255,255,255,0.08)",
-                      }}
-                    />
+                    <div className="h-[1px] flex-1 bg-gradient-to-r from-sky-400/20 via-purple-500/10 to-transparent" />
                   </div>
                   <input
-                    className="tp-input tp-asset-name-input"
+                    className="w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm font-bold placeholder:text-zinc-500 focus:outline-none focus:border-sky-400/50 focus:bg-white/[0.06] transition-all duration-300"
                     placeholder={
                       prompt
                         ? prompt.trim().split(/\s+/).slice(0, 2).join(" ") ||
@@ -6819,27 +6884,11 @@ export default function TripoPanel({
                     }
                     value={modelName}
                     onChange={(e) => setModelName(e.target.value)}
-                    style={{
-                      width: "100%",
-                      fontSize: 11,
-                      height: 32,
-                      borderRadius: 8,
-                      background: "rgba(255,255,255,0.04)",
-                      border: "1px solid rgba(255,255,255,0.07)",
-                      color: "#f8fafc",
-                      letterSpacing: "0.04em",
-                    }}
                   />
                 </div>
 
                 {/* Generate / Running area */}
-                <div
-                  style={{
-                    padding: "8px 12px 10px",
-                    position: "relative",
-                    zIndex: 1,
-                  }}
-                >
+                <div className="relative z-10">
                   {pendingCountdown !== null ? (
                     <div className="fade-up">
                       <div
@@ -7141,17 +7190,15 @@ export default function TripoPanel({
                           ))}
                         </div>
                       )}
-                      <button
-                        className={"tp-gen-btn" + (canGen ? " go" : " no")}
+                      <motion.button
+                        whileTap={{ scale: 0.97 }}
+                        className={`w-full h-12 rounded-xl flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-300 ${
+                          canGen
+                            ? "bg-[#8a2be2] text-white border border-[#8a2be2]/50 shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:bg-[#9c40f4] hover:shadow-[0_0_40px_rgba(138,43,226,0.5)]"
+                            : "bg-white/[0.03] text-zinc-500 border border-white/5 cursor-not-allowed"
+                        }`}
                         onClick={handleGen}
                         disabled={!canGen}
-                        style={{
-                          height: 48,
-                          borderRadius: 10,
-                          width: "100%",
-                          fontSize: 12,
-                          letterSpacing: "0.12em",
-                        }}
                         title={
                           activeTasksRunningCount >= PARALLEL_LIMIT
                             ? `Maximum parallel tasks reached (${PARALLEL_LIMIT}/${PARALLEL_LIMIT})`
@@ -7160,23 +7207,12 @@ export default function TripoPanel({
                       >
                         {genLabel}
                         {canGen && (
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 4,
-                              marginLeft: 10,
-                              paddingLeft: 10,
-                              borderLeft: "1px solid rgba(255,255,255,0.18)",
-                            }}
-                          >
-                            <CoinIcon size={13} />
-                            <span style={{ fontSize: 13, fontWeight: 900 }}>
-                              {genCost}
-                            </span>
+                          <div className="flex items-center gap-1.5 ml-3 pl-3 border-l border-white/20">
+                            <CoinIcon size={14} />
+                            <span className="text-[13px] font-black">{genCost}</span>
                           </div>
                         )}
-                      </button>
+                      </motion.button>
                     </>
                   )}
                 </div>
@@ -7187,48 +7223,50 @@ export default function TripoPanel({
       }
       rightSidebar={
         <div className="h-full flex flex-col bg-[#060410] pt-0">
-          <Shared3DHistory
-            userId={userId}
-            getIdToken={getIdToken}
-            color={color}
-            activeItemId={selHistId}
-            loadingId={loadingId}
-            refreshTrigger={refreshTrigger}
-            optimisticItems={optimisticItems}
-            firestoreCollection="tripo_history"
-            onSelect={selHist}
-            onReuse={reuse}
-            onHistoryLoad={onHistoryLoad}
-            onDownload={async (i) => {
-              if (isImageHistoryItem(i)) {
+          <Suspense fallback={null}>
+            <Shared3DHistory
+              userId={userId}
+              getIdToken={getIdToken}
+              color={color}
+              activeItemId={selHistId}
+              loadingId={loadingId}
+              refreshTrigger={refreshTrigger}
+              optimisticItems={optimisticItems}
+              firestoreCollection="tripo_history"
+              onSelect={selHist}
+              onReuse={reuse}
+              onHistoryLoad={onHistoryLoad}
+              onDownload={async (i) => {
+                if (isImageHistoryItem(i)) {
+                  try {
+                    await downloadImageHistoryZip(
+                      i,
+                      i.name ||
+                        i.prompt ||
+                        `tripo_images_${i.taskId || Date.now()}`,
+                    );
+                  } catch (e) {
+                    alert(e.message);
+                  }
+                  return;
+                }
                 try {
-                  await downloadImageHistoryZip(
-                    i,
-                    i.name ||
-                      i.prompt ||
-                      `tripo_images_${i.taskId || Date.now()}`,
-                  );
+                  const b = await fetchProxy(i.model_url, i.taskId);
+                  setDlItem({ blobUrl: b, item: i });
+                  setDlOpen(true);
                 } catch (e) {
                   alert(e.message);
                 }
-                return;
-              }
-              try {
-                const b = await fetchProxy(i.model_url, i.taskId);
-                setDlItem({ blobUrl: b, item: i });
-                setDlOpen(true);
-              } catch (e) {
-                alert(e.message);
-              }
-            }}
-          />
+              }}
+            />
+          </Suspense>
         </div>
       }
     >
       <TripoWorkspaceWrapper
         color={modeMeta.accent}
         viewMode={viewMode}
-        setViewMode={setViewMode}
+        setViewMode={handleViewModeChange}
         lightMode={lightMode}
         setLightMode={setLightMode}
         showGrid={showGrid}
@@ -7387,7 +7425,7 @@ function TripoWorkspaceWrapper({
       {/* top hud */}
       <motion.div
         style={{ paddingLeft: smoothL, paddingRight: smoothR }}
-        className="flex items-center justify-between h-12 flex-shrink-0 border-b border-white/5 gap-2 relative z-[60] px-3 bg-[#0a0a0f]/90 backdrop-blur-xl"
+        className="tp-mobile-top-hud flex items-center justify-between h-12 flex-shrink-0 border-b border-white/5 gap-2 relative z-[60] px-3 bg-[#0a0a0f]/90 backdrop-blur-xl overflow-x-auto overflow-y-hidden"
       >
         <div
           className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0"
@@ -7476,47 +7514,50 @@ function TripoWorkspaceWrapper({
       {/* viewport main */}
       <div className="flex-1 relative tp-viewport" style={{ minHeight: 0 }}>
         <div className="absolute inset-0">
-          {loadingId === "__url_pending__" && !modelUrl ? (
+          {loadingId === "__url_pending__" && !modelUrl && (
             <div className="absolute inset-0 bg-black" />
-          ) : (
-            <ThreeViewer
-              color={color}
-              viewMode={viewMode}
-              lightMode={lightMode}
-              showGrid={showGrid}
-              modelUrl={modelUrl}
-              onSegmentProcessing={setSegmentProcessing}
-              lightStrength={lStr}
-              lightRotation={lRot}
-              lightElevation={lElev}
-              lightAutoRotate={lAutoR}
-              lightAutoRotateSpeed={lAutoS}
-              dramaticColor={dramC}
-              wireframeOverlay={wireOv}
-              wireOpacity={wireOp}
-              wireHexColor={wireC.replace("#", "0x")}
-              segmentHighlight={segmentHighlight}
-              segmentEdgeColor={0x2f8cff}
-              showRig={showRig && !!riggedId}
-              onRigDetected={onRigDetected}
-              onAnimClipsDetected={onAnimClipsDetected}
-              autoSpin={autoSpin}
-              bgColor={bgColor}
-              gridColor1={gc1}
-              gridColor2={gc2}
-              onSpinStop={() => setAutoSpin(false)}
-              onReady={(s) => {
-                sceneRef.current = s;
-              }}
-              onModelLoadingChange={setViewerLoading}
-              // 3D Paint
-              paintMode={paintMode}
-              paintColor={paintColor}
-              paintSize={paintSize}
-              paintOpacity={paintOpacity}
-              paintHardness={paintHardness}
-              paintCanvasRef={paintCanvasRef}
-            />
+          )}
+          {modelUrl && (
+            <Suspense fallback={null}>
+              <ThreeViewer
+                color={color}
+                viewMode={viewMode}
+                lightMode={lightMode}
+                showGrid={showGrid}
+                modelUrl={modelUrl}
+                onSegmentProcessing={setSegmentProcessing}
+                lightStrength={lStr}
+                lightRotation={lRot}
+                lightElevation={lElev}
+                lightAutoRotate={lAutoR}
+                lightAutoRotateSpeed={lAutoS}
+                dramaticColor={dramC}
+                wireframeOverlay={wireOv}
+                wireOpacity={wireOp}
+                wireHexColor={wireC.replace("#", "0x")}
+                segmentHighlight={segmentHighlight}
+                segmentEdgeColor={0x2f8cff}
+                showRig={showRig && !!riggedId}
+                onRigDetected={onRigDetected}
+                onAnimClipsDetected={onAnimClipsDetected}
+                autoSpin={autoSpin}
+                bgColor={bgColor}
+                gridColor1={gc1}
+                gridColor2={gc2}
+                onSpinStop={() => setAutoSpin(false)}
+                onReady={(s) => {
+                  sceneRef.current = s;
+                }}
+                onModelLoadingChange={setViewerLoading}
+                // 3D Paint
+                paintMode={paintMode}
+                paintColor={paintColor}
+                paintSize={paintSize}
+                paintOpacity={paintOpacity}
+                paintHardness={paintHardness}
+                paintCanvasRef={paintCanvasRef}
+              />
+            </Suspense>
           )}
         </div>
 
@@ -7631,7 +7672,7 @@ function TripoWorkspaceWrapper({
       {/* bottom hud */}
       <motion.div
         style={{ paddingLeft: smoothL, paddingRight: smoothR }}
-        className="h-14 flex items-center justify-between flex-shrink-0 border-t border-white/5 bg-[#0a0a14]/80 backdrop-blur-xl relative z-[60] px-2 sm:px-3 overflow-x-auto gap-1.5 sm:gap-2"
+        className="tp-compact-bottom-hud h-14 flex items-center justify-between flex-shrink-0 border-t border-white/5 bg-[#0a0a14]/80 backdrop-blur-xl relative z-[60] px-2 sm:px-3 overflow-x-auto overflow-y-hidden gap-1.5 sm:gap-2"
       >
         <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0 min-w-0">
           <span className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] italic mr-1 sm:mr-2 hidden sm:inline">
@@ -7676,18 +7717,22 @@ function TripoWorkspaceWrapper({
         </div>
       </motion.div>
 
-      <DownloadModal
-        isOpen={dlOpen}
-        onClose={handleDlClose}
-        glbBlobUrl={dlItem ? dlItem.blobUrl : modelUrl}
-        filename={
-          dlItem
-            ? (dlItem.item?.prompt?.slice(0, 30) ?? "tripo_model")
-            : ((viewerH?.prompt || activeH?.prompt)?.slice(0, 30) ??
-              "tripo_model")
-        }
-        color={color}
-      />
+      {dlOpen && (
+        <Suspense fallback={null}>
+          <DownloadModal
+            isOpen={dlOpen}
+            onClose={handleDlClose}
+            glbBlobUrl={dlItem ? dlItem.blobUrl : modelUrl}
+            filename={
+              dlItem
+                ? (dlItem.item?.prompt?.slice(0, 30) ?? "tripo_model")
+                : ((viewerH?.prompt || activeH?.prompt)?.slice(0, 30) ??
+                  "tripo_model")
+            }
+            color={color}
+          />
+        </Suspense>
+      )}
 
       {/* ── FOOTER: Spatial Logic Stream ── */}
       {activeH && !isRunning && (
@@ -7744,8 +7789,6 @@ function SelectedHistoryPreview({
       item?.previewThumbnail ||
       item?.thumbnail ||
       item?.thumbnail_url ||
-      checkThumbnailCache(thumbnailCacheKey) ||
-      checkThumbnailCache(item?.model_url) ||
       null,
   );
   const [imagePopupOpen, setImagePopupOpen] = useState(false);
@@ -7768,8 +7811,6 @@ function SelectedHistoryPreview({
       item?.previewThumbnail ||
       item?.thumbnail ||
       item?.thumbnail_url ||
-      checkThumbnailCache(thumbnailCacheKey) ||
-      checkThumbnailCache(item?.model_url) ||
       null;
 
     if (isImageSet) {
@@ -7797,9 +7838,8 @@ function SelectedHistoryPreview({
       setThumbnail(immediate);
       return undefined;
     }
-    const cached = immediate || checkThumbnailCache(item.model_url) || null;
-    setThumbnail(cached);
-    if (cached) return undefined;
+    setThumbnail(immediate);
+    if (immediate) return undefined;
 
     let cancelled = false;
     const viewerItemMatchesSelectedItem = historyItemsReferToSameTask(
@@ -7807,6 +7847,19 @@ function SelectedHistoryPreview({
       item,
     );
     (async () => {
+      const { checkThumbnailCache, getCachedThumbnail } = await import(
+        "../trellis/Glbthumbnail"
+      );
+      const cached =
+        checkThumbnailCache(thumbnailCacheKey) ||
+        checkThumbnailCache(item.model_url) ||
+        null;
+      if (cancelled) return;
+      if (cached) {
+        setThumbnail(cached);
+        return;
+      }
+
       const taskPreviewUrl = await fetchSelectedHistoryTaskPreviewImageUrl(
         item.taskId,
         getIdToken,

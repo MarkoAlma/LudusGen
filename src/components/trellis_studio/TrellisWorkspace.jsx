@@ -1,18 +1,19 @@
-import React, { useState, useRef, useContext, useCallback, forwardRef, useImperativeHandle } from 'react';
+import React, { lazy, Suspense, useState, useRef, useContext, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Box, Download, Camera, RotateCcw, Sparkles,
-  Grid3x3, Move3d, Layers, Play, Square,
+  Grid3x3, Move3d, Layers, Play, Square, AlertCircle,
 } from 'lucide-react';
 
 import { StudioLayoutContext } from '../shared/StudioLayout';
-import ThreeViewer from '../../ai_components/meshy/viewer/ThreeViewer';
 import { setCameraPreset } from '../../ai_components/meshy/viewer/threeHelpers';
 import { IconBtn, Tooltip } from '../../ai_components/meshy/ui/Primitives';
 import LightingControls from '../../ai_components/meshy/viewer/LightingControls';
 import {
   VIEW_MODES, WireframeControl, BgColorPicker
 } from '../../ai_components/trellis';
+
+const ThreeViewer = lazy(() => import('../../ai_components/meshy/viewer/ThreeViewer'));
 
 // Animated progress bar
 const PBar = ({ value }) => (
@@ -43,11 +44,12 @@ const STATUS_LABEL = {
 const TrellisWorkspace = forwardRef(function TrellisWorkspace({
   modelUrl,
   genStatus,
+  errorMsg,
   activeItem,
   onDownload,
 }, ref) {
 
-  const [viewMode, setViewMode] = useState("clay");
+  const [viewMode, setViewMode] = useState("uv");
   const [showGrid, setShowGrid] = useState(true);
   const [bgColor, setBgColor] = useState("grayish");
 
@@ -90,14 +92,14 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
     <div className="relative h-full flex flex-col bg-[#0a0a0f] overflow-hidden">
 
       {/* ── TOP HUD ── */}
-      <div className="h-14 flex items-center justify-between border-b border-white/5 bg-[#0a0a0f]/80 backdrop-blur-2xl z-40 relative px-4 sm:px-6">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] mr-4 italic">View Orbit</span>
+      <div className="h-auto min-h-14 flex items-center justify-between border-b border-white/5 bg-[#0a0a0f]/80 backdrop-blur-2xl z-40 relative px-2 sm:px-6 overflow-x-auto overflow-y-hidden gap-2">
+        <div className="flex min-w-max flex-shrink-0 items-center gap-1 sm:gap-2 py-2">
+          <span className="hidden sm:inline text-[10px] font-black text-white/20 uppercase tracking-[0.2em] mr-2 lg:mr-4 italic">View Orbit</span>
           {VIEW_MODES.map(v => (
             <Tooltip key={v.id} text={v.tip} side="bottom">
               <button
                 onClick={() => setViewMode(v.id)}
-                className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all duration-300 ${viewMode === v.id ? 'bg-primary/20 text-white shadow-[0_0_20px_rgba(139,92,246,0.3)] border border-primary/30' : 'text-zinc-600 hover:text-zinc-400'
+                className={`px-2 sm:px-4 py-1.5 rounded-xl text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all duration-300 whitespace-nowrap ${viewMode === v.id ? 'bg-primary/20 text-white shadow-[0_0_20px_rgba(139,92,246,0.3)] border border-primary/30' : 'text-zinc-600 hover:text-zinc-400'
                   }`}
               >
                 {v.label}
@@ -118,7 +120,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
           )}
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-max flex-shrink-0 items-center gap-2 sm:gap-4 py-2">
           <BgColorPicker value={bgColor} onChange={setBgColor} />
           <div className="w-px h-5 bg-white/5" />
           <LightingControls
@@ -157,11 +159,11 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
           {isPending && (
             <motion.div
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="absolute inset-0 z-50 bg-[#0a0a0f]/90 backdrop-blur-3xl flex flex-col items-center justify-center text-center p-10"
+              className="absolute inset-0 z-50 bg-[#0a0a0f]/90 backdrop-blur-3xl flex flex-col items-center justify-center text-center px-5 py-8 sm:p-10"
             >
               <div className="relative group">
-                <div className="w-24 h-24 rounded-[2rem] bg-primary/10 border border-primary/20 flex items-center justify-center mb-10 shadow-primary-heavy animate-pulse">
-                  <Sparkles className="w-10 h-10 text-primary" />
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-[2rem] bg-primary/10 border border-primary/20 flex items-center justify-center mb-8 sm:mb-10 shadow-primary-heavy animate-pulse">
+                  <Sparkles className="w-8 h-8 sm:w-10 sm:h-10 text-primary" />
                 </div>
                 <motion.div
                   animate={{ rotate: 360 }}
@@ -169,11 +171,11 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
                   className="absolute -inset-4 rounded-full border border-dashed border-white/5"
                 />
               </div>
-              <h2 className="text-3xl font-black text-white italic tracking-[0.2em] uppercase mb-4">Spatial Forge Active</h2>
-              <p className="text-primary/60 max-w-sm font-bold text-[10px] uppercase tracking-[0.4em] leading-relaxed mb-8 opacity-80">
+              <h2 className="text-2xl sm:text-3xl font-black text-white italic tracking-[0.16em] sm:tracking-[0.2em] uppercase mb-4">Spatial Forge Active</h2>
+              <p className="text-primary/60 max-w-sm font-bold text-[10px] uppercase tracking-[0.24em] sm:tracking-[0.4em] leading-relaxed mb-8 opacity-80">
                 Assembling neural voxels into high-fidelity mesh clusters
               </p>
-              <div className="w-64">
+              <div className="w-full max-w-64">
                 <PBar value={progressValue} />
                 <p className="text-[10px] font-mono text-zinc-600 mt-4 tracking-widest uppercase">
                   {progressLabel}
@@ -183,44 +185,110 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
           )}
         </AnimatePresence>
 
+        {/* ── Failed State ── */}
+        <AnimatePresence>
+          {genStatus === 'failed' && !isPending && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.97 }}
+              transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+              className="absolute inset-0 z-50 bg-[#0a0a0f]/92 backdrop-blur-3xl flex flex-col items-center justify-center text-center px-5 py-8 sm:p-10"
+            >
+              {/* Error icon */}
+              <motion.div
+                initial={{ scale: 0.8 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 300, damping: 20, delay: 0.05 }}
+                className="w-24 h-24 rounded-[2rem] bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-8"
+                style={{ boxShadow: '0 0 40px rgba(239,68,68,0.15), inset 0 1px 0 rgba(255,255,255,0.04)' }}
+              >
+                <AlertCircle className="w-10 h-10 text-red-400" />
+              </motion.div>
+
+              {/* Title */}
+              <h2 className="text-2xl font-black text-white italic tracking-[0.2em] uppercase mb-4">
+                Generation Failed
+              </h2>
+
+              {/* Error message card */}
+              {errorMsg && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1, duration: 0.25 }}
+                  className="max-w-sm w-full mb-6"
+                  style={{
+                    background: 'rgba(239,68,68,0.06)',
+                    border: '1px solid rgba(239,68,68,0.18)',
+                    borderRadius: '0.875rem',
+                    padding: '12px 16px',
+                  }}
+                >
+                  <p className="text-red-300/90 font-bold text-xs leading-relaxed break-words">
+                    {errorMsg}
+                  </p>
+                </motion.div>
+              )}
+
+              {/* Hint */}
+              <p className="text-zinc-700 text-[9px] font-black uppercase tracking-[0.4em] italic">
+                Adjust parameters and try again
+              </p>
+
+              {/* Subtle animated ring */}
+              <motion.div
+                animate={{ rotate: -360 }}
+                transition={{ repeat: Infinity, duration: 12, ease: 'linear' }}
+                className="absolute w-48 h-48 rounded-full"
+                style={{ border: '1px dashed rgba(239,68,68,0.06)', pointerEvents: 'none' }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {!modelUrl && !isPending && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-10 pointer-events-none">
-            <div className="w-24 h-24 rounded-[2.5rem] bg-white/[0.01] border border-white/5 flex items-center justify-center mb-10">
-              <Box className="w-10 h-10 text-zinc-900" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5 py-8 sm:p-10 pointer-events-none">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-[2.5rem] bg-white/[0.01] border border-white/5 flex items-center justify-center mb-8 sm:mb-10">
+              <Box className="w-8 h-8 sm:w-10 sm:h-10 text-zinc-900" />
             </div>
-            <h2 className="text-2xl font-black text-zinc-800 italic tracking-[0.4em] uppercase mb-4 opacity-50">Void Space Zero.</h2>
-            <p className="text-zinc-900/40 max-w-sm font-black text-[9px] uppercase tracking-[0.5em] italic">Execute spatial directive to inhabit viewport</p>
+            <h2 className="text-xl sm:text-2xl font-black text-zinc-800 italic tracking-[0.22em] sm:tracking-[0.4em] uppercase mb-4 opacity-50">Void Space Zero.</h2>
+            <p className="text-zinc-900/40 max-w-sm font-black text-[9px] uppercase tracking-[0.28em] sm:tracking-[0.5em] italic">Execute spatial directive to inhabit viewport</p>
           </div>
         )}
 
-        <div className="absolute inset-0">
-          <ThreeViewer
-            modelUrl={modelUrl}
-            viewMode={viewMode}
-            lightMode={lightMode}
-            showGrid={showGrid}
-            bgColor={bgColor}
-            lightStrength={lStr}
-            lightRotation={lRot}
-            lightElevation={lElev}
-            lightAutoRotate={lAutoR}
-            lightAutoRotateSpeed={lAutoS}
-            dramaticColor={dramC}
-            wireframeOverlay={wireOv}
-            wireOpacity={wireOp}
-            wireHexColor={wireHex}
-            autoSpin={autoSpin}
-            gridColor1={gc1}
-            gridColor2={gc2}
-            onSpinStop={() => setAutoSpin(false)}
-            onReady={(s) => { sceneRef.current = s; }}
-            color={color}
-          />
-        </div>
+        {modelUrl && (
+          <div className="absolute inset-0">
+            <Suspense fallback={null}>
+              <ThreeViewer
+                modelUrl={modelUrl}
+                viewMode={viewMode}
+                lightMode={lightMode}
+                showGrid={showGrid}
+                bgColor={bgColor}
+                lightStrength={lStr}
+                lightRotation={lRot}
+                lightElevation={lElev}
+                lightAutoRotate={lAutoR}
+                lightAutoRotateSpeed={lAutoS}
+                dramaticColor={dramC}
+                wireframeOverlay={wireOv}
+                wireOpacity={wireOp}
+                wireHexColor={wireHex}
+                autoSpin={autoSpin}
+                gridColor1={gc1}
+                gridColor2={gc2}
+                onSpinStop={() => setAutoSpin(false)}
+                onReady={(s) => { sceneRef.current = s; }}
+                color={color}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* ── BOTTOM HUD ── */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-3 z-40">
-          <div className="bg-[#0a0a0f]/60 backdrop-blur-3xl px-4 py-2.5 rounded-2xl border border-white/5 flex items-center gap-5 shadow-2xl">
+        <div className="absolute inset-x-2 bottom-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] sm:bottom-8 flex items-center justify-center gap-3 z-40">
+          <div className="max-w-full overflow-x-auto bg-[#0a0a0f]/60 backdrop-blur-3xl px-2 sm:px-4 py-2.5 rounded-2xl border border-white/5 flex items-center gap-2 sm:gap-5 shadow-2xl">
             <div className="flex items-center gap-2 pr-4 border-r border-white/5">
               <IconBtn icon={<RotateCcw className="w-4 h-4" />} tip="Reset Camera" onClick={() => camP("reset")} />
               <IconBtn icon={<Camera className="w-4 h-4" />} tip="Front View" onClick={() => camP("front")} />
@@ -232,11 +300,11 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => setAutoSpin(!autoSpin)}
-              className={`flex items-center gap-2.5 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all duration-300 ${autoSpin ? 'bg-primary text-white shadow-primary-glow' : 'bg-white/5 text-zinc-600 border border-white/5 hover:text-white'
+              className={`flex items-center gap-2.5 px-3 sm:px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all duration-300 whitespace-nowrap ${autoSpin ? 'bg-primary text-white shadow-primary-glow' : 'bg-white/5 text-zinc-600 border border-white/5 hover:text-white'
                 }`}
             >
               {autoSpin ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-              {autoSpin ? "Stop Spinner" : "Start Spinner"}
+              <span className="hidden sm:inline">{autoSpin ? "Stop Spinner" : "Start Spinner"}</span>
             </motion.button>
 
             <div className="w-px h-5 bg-white/5 mx-1" />
@@ -246,34 +314,34 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
               whileTap={{ scale: 0.95 }}
               onClick={onDownload}
               disabled={!modelUrl}
-              className="flex items-center gap-2.5 px-5 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-widest shadow-xl disabled:opacity-30 disabled:cursor-not-allowed"
+              className="flex items-center gap-2.5 px-3 sm:px-5 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-widest shadow-xl disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
-              Production Export
+              <span className="hidden sm:inline">Production Export</span>
             </motion.button>
           </div>
         </div>
 
         {activeItem && !isPending && (
-          <div className="absolute top-20 left-10 flex items-center gap-3">
+          <div className="absolute top-4 left-4 right-4 sm:top-20 sm:left-10 sm:right-auto flex items-center gap-3">
             <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-emerald-glow" />
-            <p className="text-[10px] font-black text-white/30 uppercase tracking-[0.3em] italic">Active Node: {activeItem.name || 'Nexus Alpha'}</p>
+            <p className="truncate text-[10px] font-black text-white/30 uppercase tracking-[0.2em] sm:tracking-[0.3em] italic">Active Node: {activeItem.name || 'Nexus Alpha'}</p>
           </div>
         )}
       </div>
 
       {activeItem && !isPending && (
-        <div className="h-10 bg-[#0a0a0f] border-t border-white/5 px-6 flex items-center justify-between relative overflow-hidden">
+        <div className="h-10 bg-[#0a0a0f] border-t border-white/5 px-3 sm:px-6 flex items-center justify-between relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-primary/5 via-transparent to-transparent opacity-50" />
           <div className="relative z-10 text-[8px] font-black uppercase tracking-[0.4em] text-zinc-600 italic flex items-center gap-2">
             <div className="w-2 h-0.5 bg-primary/30" />
             Spatial Logic Stream v2.4.0
           </div>
-          <div className="flex items-center gap-8 relative z-10">
-            <span className="text-[8px] font-black text-zinc-700 uppercase tracking-widest flex items-center gap-2">
+          <div className="flex items-center gap-3 sm:gap-8 relative z-10">
+            <span className="hidden sm:flex text-[8px] font-black text-zinc-700 uppercase tracking-widest items-center gap-2">
               Neural Precision: <span className="text-emerald-500/60">Optimized</span>
             </span>
-            <div className="w-[1px] h-3 bg-white/5" />
+            <div className="hidden sm:block w-[1px] h-3 bg-white/5" />
             <span className="text-[8px] font-black text-zinc-700 uppercase tracking-widest">
               Latency: <span className="text-zinc-500">14ms</span>
             </span>

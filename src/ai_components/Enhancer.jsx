@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+﻿import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Loader2, Zap, Wand2, AlertCircle, Eye, Sparkles } from 'lucide-react';
 import { API_BASE, authHeaders } from '../api/client';
 
@@ -49,6 +49,26 @@ function Tooltip({ text, children, side = 'top' }) {
 }
 
 const MAX_CHARS = 850;
+
+/**
+ * Strip common AI response artifacts that must never appear in the prompt textarea.
+ * Handles patterns like:
+ *   "Negative prompt: ..."        "Prompt: ...\nNegative prompt: ..."
+ *   "Enhanced prompt: ..."        "Output: ..."   "Result: ..."
+ *   Markdown fences, trailing note/tip lines
+ */
+function sanitizeEnhancedPrompt(raw) {
+  let text = (raw || '').trim();
+  // Strip markdown code fences
+  text = text.replace(/^```[a-z]*/i, '').replace(/```$/i, '').trim();
+  // Remove everything from "Negative prompt:" onwards (case-insensitive)
+  text = text.replace(/\bnegative[\s_-]?prompt\s*:.*$/is, '').trim();
+  // Strip leading label prefix: "Prompt:", "Enhanced prompt:", "Output:", "Result:", etc.
+  text = text.replace(/^(?:(?:enhanced|simplified|optimized|final)\s+)?(?:prompt|output|result)\s*:\s*/i, '').trim();
+  // Remove trailing note/tip lines
+  text = text.replace(/\n\s*(?:note|notes|tip|warning|caution)\s*:.*$/is, '').trim();
+  return text;
+}
 
 function trimToLimit(text, limit = 850) {
   if (text.length <= limit) return text;
@@ -193,7 +213,9 @@ function Enhancer({
       const parsed = JSON.parse(cleaned);
       if (parsed && typeof parsed === 'object') {
         if (typeof parsed.prompt === 'string' && parsed.prompt.trim()) {
-          onChange(trimToLimit(parsed.prompt.trim())); // trimToLimit already enforces 850-char limit
+          const safePrompt = sanitizeEnhancedPrompt(parsed.prompt);
+          if (!safePrompt) return false;
+          onChange(trimToLimit(safePrompt));
           if (typeof parsed.negative_prompt === 'string' && onNegativeChange) {
             onNegativeChange(parsed.negative_prompt.trim().slice(0, 250));
           }
@@ -204,9 +226,9 @@ function Enhancer({
       // nem JSON — plain string mód
     }
 
-    if (raw.trim()) {
-      onChange(trimToLimit(raw.trim()));
-      return true;
+    const safePlain = sanitizeEnhancedPrompt(raw);
+    if (safePlain) {
+      onChange(trimToLimit(safePlain));
     }
 
     return false;

@@ -54,14 +54,14 @@ export default function MobilePanelControls({ color = '#8b5cf6', panels = [] }) 
         initial={{ opacity: 0, y: -10, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-        className="fixed right-3 z-[70]"
-        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
+        className="fixed right-2 z-[70]"
+        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
       >
         <div className="relative">
           <motion.button
             whileTap={{ scale: 0.96 }}
             onClick={() => setMenuOpen((open) => !open)}
-            className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-[#0a0a14]/82 text-white shadow-[0_16px_38px_rgba(0,0,0,0.42)] backdrop-blur-2xl"
+            className="relative flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-[#0a0a14]/82 text-white shadow-[0_16px_38px_rgba(0,0,0,0.42)] backdrop-blur-2xl"
             style={{ boxShadow: activePanel ? `0 12px 32px rgba(0,0,0,0.38), 0 0 0 1px ${color}22` : undefined }}
             aria-expanded={menuOpen}
             aria-label={`Open ${activeLabel} panel`}
@@ -91,7 +91,7 @@ export default function MobilePanelControls({ color = '#8b5cf6', panels = [] }) 
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -8, scale: 0.96 }}
                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute right-0 top-[calc(100%+10px)] w-52 overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a14]/92 p-2 shadow-[0_20px_40px_rgba(0,0,0,0.48)] backdrop-blur-2xl"
+                className="absolute right-0 top-[calc(100%+10px)] w-[min(14rem,calc(100vw-1rem))] overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a14]/92 p-2 shadow-[0_20px_40px_rgba(0,0,0,0.48)] backdrop-blur-2xl"
               >
                 <div className="mb-2 px-2 pt-1 text-[9px] font-black uppercase tracking-[0.24em] text-zinc-500">
                   Panels

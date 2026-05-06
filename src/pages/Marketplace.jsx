@@ -29,7 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { collection, getDocs, limit as firestoreLimit, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc as firestoreDoc, getDoc, getDocs, limit as firestoreLimit, orderBy, query, where } from 'firebase/firestore';
 import { API_BASE } from '../api/client';
 import { MyUserContext } from '../context/MyUserProvider';
 import { auth, db } from '../firebase/firebaseApp';
@@ -334,17 +334,102 @@ function MarketplaceModelPreview({ asset, user }) {
   );
 }
 
+function ResolvedModelThumb({
+  previewUrl = null,
+  modelUrl = null,
+  taskId = null,
+  cacheKey = '',
+  alt = '',
+  className = '',
+  loadingClassName = '',
+  fallback = null,
+}) {
+  const resolvedCacheKey = cacheKey || modelUrl || previewUrl || '';
+  const [imageFailed, setImageFailed] = useState(false);
+  const [thumb, setThumb] = useState(() => previewUrl || checkThumbnailCache(resolvedCacheKey) || null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+    setThumb(previewUrl || checkThumbnailCache(resolvedCacheKey) || null);
+    setLoading(false);
+  }, [previewUrl, resolvedCacheKey]);
+
+  useEffect(() => {
+    const cachedThumb = checkThumbnailCache(resolvedCacheKey) || null;
+    const shouldGenerateFromModel = Boolean(modelUrl && (imageFailed || (!previewUrl && !cachedThumb)));
+    if (!shouldGenerateFromModel) {
+      if (!imageFailed && (previewUrl || cachedThumb)) {
+        setThumb(previewUrl || cachedThumb || null);
+      }
+      return undefined;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    setThumb(cachedThumb || null);
+
+    fetchModelData(modelUrl, getToken, taskId)
+      .then(async (data) => {
+        if (cancelled || !data?.buffer) return;
+        try {
+          const generatedThumb = await getCachedThumbnail(
+            data.buffer,
+            { width: 320, height: 240, resourcePath: modelUrl },
+            resolvedCacheKey || modelUrl,
+          );
+          if (!cancelled) setThumb(generatedThumb || null);
+        } finally {
+          if (data.blobUrl) URL.revokeObjectURL(data.blobUrl);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.warn('[ResolvedModelThumb] model thumb fallback failed:', err?.message || err);
+          setThumb(cachedThumb || null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [imageFailed, modelUrl, previewUrl, resolvedCacheKey, taskId]);
+
+  if (thumb) {
+    return (
+      <img
+        src={thumb}
+        alt={alt}
+        className={className}
+        loading="lazy"
+        decoding="async"
+        onError={() => setImageFailed(true)}
+      />
+    );
+  }
+
+  if (loading) {
+    return <Loader2 className={loadingClassName || 'h-5 w-5 animate-spin text-primary'} />;
+  }
+
+  return fallback;
+}
+
 function AssetPreview({ asset, large = false, user = null }) {
   const TypeMeta = getTypeMeta(asset.type);
   const TypeIcon = TypeMeta.icon;
   const previewClass = large ? 'aspect-video w-full' : 'aspect-[4/3] w-full';
+  const cardPreviewUrl = asset.previewUrl || null;
 
-  if (asset.previewUrl && asset.type === 'image') {
+  if (cardPreviewUrl && asset.type === 'image') {
     if (large) {
       return (
         <div className="flex w-full items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-2 sm:p-0">
           <img
-            src={asset.previewUrl}
+            src={cardPreviewUrl}
             alt={asset.title}
             className="h-auto max-h-[52svh] max-w-full object-contain sm:max-h-[calc(95vh-4rem)]"
           />
@@ -355,7 +440,7 @@ function AssetPreview({ asset, large = false, user = null }) {
     return (
       <div className={`${previewClass} overflow-hidden rounded-2xl border border-white/10 bg-white/5`}>
         <img
-          src={asset.previewUrl}
+          src={cardPreviewUrl}
           alt={asset.title}
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
         />
@@ -363,7 +448,7 @@ function AssetPreview({ asset, large = false, user = null }) {
     );
   }
 
-  if (asset.previewUrl && asset.type === 'audio' && large) {
+  if (cardPreviewUrl && asset.type === 'audio' && large) {
     return (
       <div className={`${previewClass} relative flex items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#0a0612] p-8`}>
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(138,43,226,0.22),transparent_70%)]" />
@@ -382,7 +467,7 @@ function AssetPreview({ asset, large = false, user = null }) {
             );
           })}
         </div>
-        <LudusAudioPlayer src={asset.previewUrl} title={asset.title} eyebrow="Watermarked preview" accent="#a855f7" />
+        <LudusAudioPlayer src={cardPreviewUrl} title={asset.title} eyebrow="Watermarked preview" accent="#a855f7" />
       </div>
     );
   }
@@ -391,20 +476,39 @@ function AssetPreview({ asset, large = false, user = null }) {
     return <MarketplaceModelPreview asset={asset} user={user} />;
   }
 
-  // 3D card (not large) with a real preview image from Tripo
-  if (asset.previewUrl && asset.type === '3d' && !large) {
+  if (asset.type === '3d' && !large && (cardPreviewUrl || asset.modelPreviewUrl || asset.modelUrl)) {
     return (
       <div className={`${previewClass} relative overflow-hidden rounded-2xl border border-white/10 bg-white/5`}>
-        <img
-          src={asset.previewUrl}
+        <ResolvedModelThumb
+          previewUrl={cardPreviewUrl}
+          modelUrl={asset.modelPreviewUrl || asset.modelUrl || null}
+          taskId={asset.source?.taskId || asset.tripo?.importTaskId || null}
+          cacheKey={asset.id || asset.modelPreviewUrl || asset.modelUrl || ''}
           alt={asset.title}
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+          loadingClassName="h-6 w-6 animate-spin text-primary"
+          fallback={(
+            <div className="flex h-full w-full items-center justify-center bg-[#0a0612]">
+              <Box className="h-10 w-10 text-white/20 stroke-[1px]" />
+            </div>
+          )}
         />
-        {/* 3D badge */}
         <div className="pointer-events-none absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-xl border border-cyan-400/20 bg-black/60 px-2.5 py-1 text-[9px] font-black uppercase tracking-widest text-cyan-300 backdrop-blur-md">
           <Box className="h-3 w-3" />
           3D
         </div>
+      </div>
+    );
+  }
+
+  if (asset.type === 'image' && cardPreviewUrl && !large) {
+    return (
+      <div className={`${previewClass} relative overflow-hidden rounded-2xl border border-white/10 bg-white/5`}>
+        <img
+          src={cardPreviewUrl}
+          alt={asset.title}
+          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+        />
       </div>
     );
   }
@@ -462,7 +566,7 @@ function AssetPreview({ asset, large = false, user = null }) {
   );
 }
 
-function AssetCard({ asset, onOpen }) {
+function AssetCard({ asset, onOpen, user = null }) {
   const TypeIcon = getTypeMeta(asset.type).icon;
   const createdAt = resolveDate(asset);
   const imageResolution = asset.type === 'image' ? formatImageResolution(asset) : '';
@@ -484,7 +588,7 @@ function AssetCard({ asset, onOpen }) {
         className="group relative flex w-full flex-col overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.02] p-2 text-left backdrop-blur-md transition-all duration-500 hover:border-primary/40 hover:bg-white/[0.05] hover:shadow-[0_20px_50px_rgba(138,43,226,0.15)]"
       >
         <div className="relative">
-          <AssetPreview asset={asset} />
+          <AssetPreview asset={asset} user={user} />
           {imageResolution && (
             <div className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-xl border border-white/10 bg-black/55 px-2.5 py-1.5 text-[10px] font-black tracking-wide text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-md">
               <ImageIcon className="h-3.5 w-3.5 shrink-0 text-primary" />
@@ -555,6 +659,23 @@ function CompactAssetThumb({ asset }) {
     );
   }
 
+  if (asset?.type === '3d') {
+    return (
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/40">
+        <ResolvedModelThumb
+          previewUrl={asset.previewUrl || null}
+          modelUrl={asset.modelPreviewUrl || asset.modelUrl || null}
+          taskId={asset.source?.taskId || asset.tripo?.importTaskId || null}
+          cacheKey={asset.id || asset.modelPreviewUrl || asset.modelUrl || ''}
+          alt=""
+          className="h-full w-full object-cover"
+          loadingClassName="h-4 w-4 animate-spin text-primary"
+          fallback={<Box className="h-4 w-4 text-gray-500" />}
+        />
+      </div>
+    );
+  }
+
   if (asset?.type === 'audio') {
     return (
       <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-primary/20 bg-primary/15 text-primary shadow-[inset_0_0_18px_rgba(138,43,226,0.14)]">
@@ -579,18 +700,7 @@ function CompactAssetThumb({ asset }) {
   );
 }
 
-function MarketplaceHistoryThumb({ item, assetType }) {
-  const historyItem = item?.raw || item;
-  const thumbnailCacheKey = getHistoryThumbnailCacheKey(historyItem);
-  const immediateThumb =
-    item?.previewUrl
-    || historyItem?.previewThumbnail
-    || getModelPreviewImageUrl(historyItem)
-    || historyItem?.thumbnail
-    || historyItem?.thumbnail_url
-    || checkThumbnailCache(thumbnailCacheKey)
-    || checkThumbnailCache(historyItem?.model_url)
-    || null;
+function MarketplaceNon3dHistoryThumb({ item, historyItem, immediateThumb, thumbnailCacheKey }) {
   const [thumb, setThumb] = useState(immediateThumb);
   const [loading, setLoading] = useState(false);
 
@@ -609,7 +719,7 @@ function MarketplaceHistoryThumb({ item, assetType }) {
     setThumb(nextImmediate);
     setLoading(false);
 
-    if (nextImmediate || assetType !== '3d') {
+    if (nextImmediate) {
       return () => { cancelled = true; };
     }
 
@@ -629,32 +739,8 @@ function MarketplaceHistoryThumb({ item, assetType }) {
       return () => { cancelled = true; };
     }
 
-    if (historyItem?.model_url) {
-      setLoading(true);
-      fetchModelData(historyItem.model_url, getToken, historyItem.taskId)
-        .then(async (data) => {
-          if (cancelled || !data?.buffer) return;
-          try {
-            const generatedThumb = await getCachedThumbnail(
-              data.buffer,
-              { width: 160, height: 160, resourcePath: historyItem.model_url },
-              thumbnailCacheKey || historyItem.model_url,
-            );
-            if (!cancelled) setThumb(generatedThumb || null);
-          } finally {
-            if (data.blobUrl) URL.revokeObjectURL(data.blobUrl);
-          }
-        })
-        .catch((err) => {
-          if (!cancelled) console.warn('[MarketplaceHistoryThumb] model thumb failed:', err?.message || err);
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    }
-
     return () => { cancelled = true; };
-  }, [assetType, historyItem, historyItem?.id, historyItem?.model_url, historyItem?.taskId, historyItem?.thumbnail, historyItem?.thumbnail_url, historyItem?.previewThumbnail, item?.previewUrl, thumbnailCacheKey]);
+  }, [historyItem, historyItem?.id, historyItem?.thumbnail, historyItem?.thumbnail_url, historyItem?.previewThumbnail, item?.previewUrl, thumbnailCacheKey]);
 
   return (
     <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/40">
@@ -669,12 +755,50 @@ function MarketplaceHistoryThumb({ item, assetType }) {
         />
       ) : loading ? (
         <Loader2 className="h-5 w-5 animate-spin text-primary" />
-      ) : assetType === '3d' ? (
-        <Box className="h-5 w-5 text-gray-600" />
       ) : (
         <Library className="h-5 w-5 text-gray-600" />
       )}
     </div>
+  );
+}
+
+function MarketplaceHistoryThumb({ item, assetType }) {
+  const historyItem = item?.raw || item;
+  const thumbnailCacheKey = getHistoryThumbnailCacheKey(historyItem);
+  const immediateThumb =
+    item?.previewUrl
+    || historyItem?.previewThumbnail
+    || getModelPreviewImageUrl(historyItem)
+    || historyItem?.thumbnail
+    || historyItem?.thumbnail_url
+    || checkThumbnailCache(thumbnailCacheKey)
+    || checkThumbnailCache(historyItem?.model_url)
+    || null;
+
+  if (assetType === '3d') {
+    return (
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/40">
+        <ResolvedModelThumb
+          previewUrl={immediateThumb}
+          modelUrl={historyItem?.model_url || null}
+          taskId={historyItem?.taskId || null}
+          cacheKey={thumbnailCacheKey || historyItem?.model_url || historyItem?.id || ''}
+          alt=""
+          className="h-full w-full object-cover"
+          loadingClassName="h-5 w-5 animate-spin text-primary"
+          fallback={<Box className="h-5 w-5 text-gray-600" />}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <MarketplaceNon3dHistoryThumb
+      item={item}
+      historyItem={historyItem}
+      immediateThumb={immediateThumb}
+      thumbnailCacheKey={thumbnailCacheKey}
+    />
   );
 }
 
@@ -1304,13 +1428,27 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
               title: item.prompt || item.params?.filename || `3D ${item.id.slice(0, 6)}`,
               subtitle: item.mode || item.source || '3D',
               locked: item.marketplaceLocked,
+              marketplaceAssetId: item.marketplaceAssetId || null,
               previewUrl,
               model_url: item.model_url,
               taskId: item.taskId || null,
               raw: item,
             };
           });
-        setHistoryItems(items);
+        const reconciledItems = await Promise.all(items.map(async (item) => {
+          if (!item.locked || !item.marketplaceAssetId) return item;
+          try {
+            const assetSnap = await getDoc(firestoreDoc(db, 'marketplace_assets', item.marketplaceAssetId));
+            const listedAsset = assetSnap.exists() ? assetSnap.data() : null;
+            if (!listedAsset || listedAsset.status !== 'published' || listedAsset.ownerId !== user.uid) {
+              return { ...item, locked: false };
+            }
+          } catch (err) {
+            console.warn('[PublishAssetModal] stale marketplace lock check failed:', err?.message || err);
+          }
+          return item;
+        }));
+        setHistoryItems(reconciledItems);
       }
     } catch (err) {
       toast.error(err.message || 'Failed to load history');
@@ -2354,14 +2492,14 @@ export default function Marketplace() {
                 <p className="mt-2 text-sm font-bold text-gray-500">Try changing your filters.</p>
               </div>
               <Button variant="subtle" onClick={() => setFilters({ type: 'all', search: '', sort: 'featured', minPrice: '', maxPrice: '', ownership: 'all', tripo: 'all' })}>
-                 Clear all
+                Clear all
               </Button>
             </div>
           ) : (
             <>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-8 lg:grid-cols-3 xl:grid-cols-4">
                 {assets.map((asset) => (
-                  <AssetCard key={asset.id} asset={hydrateOwned(asset)} onOpen={openDetail} />
+                  <AssetCard key={asset.id} asset={hydrateOwned(asset)} onOpen={openDetail} user={user} />
                 ))}
               </div>
 

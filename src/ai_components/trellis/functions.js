@@ -1,14 +1,14 @@
 import { API_BASE } from '../../api/client';
 
 const VIEW_MODES = [
-  { id: 'clay', label: 'Clay', tip: 'Clay — semleges szürke agyag' },
-  { id: 'uv', label: 'Base Color', tip: 'Base Color — textúra árnyék nélkül' },
-  { id: 'normal', label: 'RGB', tip: 'RGB — textúra + árnyék' },
+  { id: 'clay', label: 'Clay', tip: 'Clay — neutral gray clay' },
+  { id: 'uv', label: 'Base Color', tip: 'Base Color — texture without shadows' },
+  { id: 'normal', label: 'RGB', tip: 'RGB — texture + shadows' },
 ];
 
 const BG_OPTIONS = [
   {
-    id: 'default', label: 'Alap',
+    id: 'default', label: 'Default',
     render: () => (
       <div style={{
         width: 14, height: 14, borderRadius: 3,
@@ -18,15 +18,15 @@ const BG_OPTIONS = [
     ),
   },
   {
-    id: 'black', label: 'Fekete',
+    id: 'black', label: 'Black',
     render: () => <div style={{ width: 14, height: 14, borderRadius: 3, background: '#000', border: '1px solid rgba(255,255,255,0.15)' }} />,
   },
   {
-    id: 'darkgray', label: 'Sötétszürke',
+    id: 'darkgray', label: 'Dark Gray',
     render: () => <div style={{ width: 14, height: 14, borderRadius: 3, background: '#111118', border: '1px solid rgba(255,255,255,0.1)' }} />,
   },
   {
-    id: 'white', label: 'Fehér',
+    id: 'white', label: 'White',
     render: () => <div style={{ width: 14, height: 14, borderRadius: 3, background: '#fff', border: '1px solid rgba(255,255,255,0.1)' }} />,
   },
 ];
@@ -73,35 +73,35 @@ const TRELLIS_PRESETS = [
   {
     label: 'Ultra',
     emoji: '⚡',
-    tip: 'Ultra gyors — alacsony minőség, ~15 mp',
+    tip: 'Ultra Fast — low quality, ~15 sec',
     slat_cfg: 2.5, ss_cfg: 6.0,
     slat_steps: 8, ss_steps: 8,
   },
   {
-    label: 'Gyors',
+    label: 'Fast',
     emoji: '🚀',
-    tip: 'Gyors — közepes minőség, ~20 mp',
+    tip: 'Fast — medium quality, ~20 sec',
     slat_cfg: 3.0, ss_cfg: 7.5,
     slat_steps: 12, ss_steps: 12,
   },
   {
-    label: 'Normál',
+    label: 'Normal',
     emoji: '⚖️',
-    tip: 'Normál — jó minőség, ~30 mp',
+    tip: 'Normal — good quality, ~30 sec',
     slat_cfg: 3.0, ss_cfg: 7.5,
     slat_steps: 25, ss_steps: 25,
   },
   {
-    label: 'Minőség',
+    label: 'Quality',
     emoji: '✨',
-    tip: 'Magas minőség — ~50 mp',
+    tip: 'High quality — ~50 sec',
     slat_cfg: 3.5, ss_cfg: 8.0,
     slat_steps: 40, ss_steps: 40,
   },
   {
     label: 'Max',
     emoji: '💎',
-    tip: 'Maximum minőség — ~70 mp',
+    tip: 'Maximum quality — ~70 sec',
     slat_cfg: 4.0, ss_cfg: 9.0,
     slat_steps: 50, ss_steps: 50,
   },
@@ -185,7 +185,7 @@ async function loadHistoryFromFirestore(userId) {
       .map(d => ({ id: d.id, ...d.data() }))
       .filter(i => i.status === 'succeeded' && i.model_url);
   } catch (e) {
-    console.error('Firestore load hiba:', e.message, e.code);
+    console.error('Firestore load error:', e.message, e.code);
     return [];
   }
 }

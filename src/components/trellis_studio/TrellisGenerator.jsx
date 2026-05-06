@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTrellisLogic } from '../../hooks/useTrellisLogic';
 import { fetchGlbAsBlob } from '../../ai_components/trellis/utils';
 import TrellisControls from './TrellisControls';
 import TrellisWorkspace from './TrellisWorkspace';
-import Shared3DHistory from '../shared/Shared3DHistory';
 import StudioLayout from '../shared/StudioLayout';
 import { useStudioPanels } from '../../context/StudioPanelContext';
+
+const Shared3DHistory = lazy(() => import('../shared/Shared3DHistory'));
 
 export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, toggleGlobalSidebar, globalSidebar }) {
   const { registerPanel, unregisterPanel } = useStudioPanels();
@@ -30,7 +31,7 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
     prompt, setPrompt,
     genStatus, setGenStatus,
     modelUrl, setModelUrl,
-    setErrorMsg,
+    errorMsg, setErrorMsg,
     params, setParams,
     selectedStyle, setSelectedStyle,
     activeItem, setActiveItem,
@@ -191,32 +192,35 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
         </div>
       }
       rightSidebar={
-        <Shared3DHistory
-          key={defaultHistoryTab}
-          userId={userId}
-          getIdToken={getIdToken}
-          color="#60a5fa"
-          defaultTab={defaultHistoryTab}
-          firestoreCollectionsByTab={{
-            tripo: 'tripo_history',
-            trellis: 'trellis_history',
-            upload: 'tripo_history',
-          }}
-          activeItemId={activeItem?.id}
-          refreshTrigger={refreshTrigger}
-          onSelect={handleHistorySelect}
-          onHistoryLoad={setHistoryItems}
-          onReuse={(item) => {
-            setPrompt(item.prompt);
-          }}
-          onDownload={handleDownload}
-        />
+        <Suspense fallback={null}>
+          <Shared3DHistory
+            key={defaultHistoryTab}
+            userId={userId}
+            getIdToken={getIdToken}
+            color="#60a5fa"
+            defaultTab={defaultHistoryTab}
+            firestoreCollectionsByTab={{
+              tripo: 'tripo_history',
+              trellis: 'trellis_history',
+              upload: 'tripo_history',
+            }}
+            activeItemId={activeItem?.id}
+            refreshTrigger={refreshTrigger}
+            onSelect={handleHistorySelect}
+            onHistoryLoad={setHistoryItems}
+            onReuse={(item) => {
+              setPrompt(item.prompt);
+            }}
+            onDownload={handleDownload}
+          />
+        </Suspense>
       }
     >
       <TrellisWorkspace
         ref={workspaceRef}
         modelUrl={modelUrl}
         genStatus={genStatus}
+        errorMsg={errorMsg}
         activeItem={activeItem}
         onDownload={handleDownload}
         onCameraReset={handleCameraReset}

@@ -146,7 +146,7 @@ export function JobsProvider({ children }) {
       cancelHandlersRef.current.delete(id);
     }
 
-    // 2. Backend cancel (Tripo task endpoint, only when we have a taskId)
+    // 2. Backend cancel
     try {
       const token = await auth.currentUser?.getIdToken();
       if (token && job?.panelType === 'tripo' && job?.taskId) {
@@ -154,8 +154,16 @@ export function JobsProvider({ children }) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         }).catch(() => {});
+      } else if (token && job?.panelType === 'image') {
+        fetch(`${API_BASE}/api/cancel-job`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ jobId: id }),
+        }).catch(() => {});
       }
-    } catch (e) {}
+    } catch {
+      // Backend cancellation is best effort; local cleanup still happens below.
+    }
 
     // 3. UI cleanup
     removeJob(id);

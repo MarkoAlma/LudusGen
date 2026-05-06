@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useLayoutEffect } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useLayoutEffect } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import AppLayout from './components/layout/AppLayout';
 import PageTransition from './components/layout/PageTransition';
@@ -18,11 +18,12 @@ import { ProtectedRoute } from './ProtectedRoute';
 import AIChat from './ai_components/AiChat';
 import { auth } from './firebase/firebaseApp';
 import Forum from './pages/Forum';
-import Marketplace from './pages/Marketplace';
 import NotFound from './pages/NotFound';
 import Legal from './pages/Legal';
 import { AnimatePresence } from 'framer-motion';
 import CreditTopup from './components/CreditTopup';
+
+const Marketplace = lazy(() => import('./pages/Marketplace'));
 
 function ScrollToTopOnRouteChange() {
   const location = useLocation();
@@ -113,7 +114,7 @@ function App() {
             <Route path="/reset-password" element={<PageTransition><ResetPassword /></PageTransition>} />
             <Route path="/verify-email" element={<PageTransition><VerifyEmail /></PageTransition>} />
             <Route path="/forum/*" element={<PageTransition><Forum /></PageTransition>} />
-            <Route path="/marketplace" element={<PageTransition><Marketplace /></PageTransition>} />
+            <Route path="/marketplace" element={<PageTransition><Suspense fallback={null}><Marketplace /></Suspense></PageTransition>} />
             <Route path="/admin" element={
               <PageTransition>
                 <ProtectedRoute><LudusGenAdmin /></ProtectedRoute>

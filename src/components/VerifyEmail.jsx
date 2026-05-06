@@ -1,5 +1,6 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2, XCircle, Mail, Loader2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, XCircle, Mail, Sparkles } from 'lucide-react';
 import { applyActionCode } from 'firebase/auth';
 import { auth } from '../firebase/firebaseApp';
 import { useNavigate } from 'react-router-dom';
@@ -19,9 +20,7 @@ export default function VerifyEmail() {
 
     console.log('URL params:', { mode, code: code ? 'exists' : 'missing' });
 
-    // ✅ Ha nincs code, NE próbáld meg törölni a paramétereket
     if (!code) {
-      // Csak akkor jelezz hibát, ha az oobCode state is üres (első betöltés)
       if (!oobCode) {
         setError('Érvénytelen vagy lejárt link');
         setLoading(false);
@@ -35,21 +34,17 @@ export default function VerifyEmail() {
       return;
     }
 
-    // ✅ CSAK AKKOR mentsd el és futtasd le, ha még nincs oobCode elmentve
     if (!oobCode) {
       console.log('Applying action code:', code);
       setOobCode(code);
-      
-      // Email megerősítése - NE töröljük előtte a paramétereket
+
       applyActionCode(auth, code)
         .then(() => {
           console.log('Email successfully verified');
-          // Most már törölhetjük a paramétereket
           setSearchParams({});
           setSuccess(true);
           setLoading(false);
-          
-          // 2 másodperc múlva átirányítás a főoldalra
+
           setTimeout(() => {
             navigate('/');
           }, 2000);
@@ -58,10 +53,9 @@ export default function VerifyEmail() {
           console.error('Verification error:', err);
           console.error('Error code:', err.code);
           console.error('Error message:', err.message);
-          
-          // Töröljük a paramétereket hiba esetén is
+
           setSearchParams({});
-          
+
           if (err.code === 'auth/expired-action-code') {
             setError('A link lejárt. Kérj új megerősítő emailt.');
           } else if (err.code === 'auth/invalid-action-code') {
@@ -80,85 +74,85 @@ export default function VerifyEmail() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{
-        background: 'linear-gradient(to bottom, #1a1a2e 0%, #0f0f1e 100%)'
-      }}>
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-purple-600/30 border-t-purple-600 rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-gray-400 text-lg">Email megerősítése...</p>
-        </div>
-      </div>
+      <AuthStage>
+        <StatusCard>
+          <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 text-primary shadow-[0_0_32px_rgba(138,43,226,0.24)]">
+            <Mail className="h-7 w-7" />
+          </div>
+          <div className="mx-auto mb-5 h-12 w-12 rounded-full border-4 border-white/10 border-t-primary animate-spin" />
+          <p className="text-sm font-black uppercase tracking-[0.28em] text-gray-400">Email megerősítése...</p>
+        </StatusCard>
+      </AuthStage>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4" style={{
-        background: 'linear-gradient(to bottom, #1a1a2e 0%, #0f0f1e 100%)'
-      }}>
-        <div className="w-full max-w-md rounded-3xl p-8 text-center" style={{
-          background: 'rgba(26, 26, 46, 0.8)',
-          border: '1px solid rgba(168, 85, 247, 0.3)',
-          backdropFilter: 'blur(10px)'
-        }}>
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-red-500/20 mb-6">
+      <AuthStage>
+        <StatusCard>
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-red-500/10 border border-red-500/30 mb-6 shadow-[0_0_32px_rgba(239,68,68,0.16)]">
             <XCircle className="w-10 h-10 text-red-400" />
           </div>
-          <h2 className="text-2xl font-black text-white mb-3">Hiba történt</h2>
-          <p className="text-gray-400 mb-8">{error}</p>
+          <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-red-300">Verification</p>
+          <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">Hiba történt</h2>
+          <p className="text-gray-400 font-bold leading-relaxed mb-8">{error}</p>
           <button
             onClick={() => navigate('/')}
-            style={{cursor: 'pointer'}}
-            className="w-full py-4 rounded-xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:shadow-2xl hover:shadow-purple-500/50 hover:scale-105 transition-all duration-300"
+            className="w-full min-h-12 rounded-xl border border-primary/50 bg-primary px-6 text-xs font-black uppercase tracking-widest text-white shadow-[0_0_30px_rgba(138,43,226,0.3)] transition-all hover:brightness-110 cursor-pointer inline-flex items-center justify-center gap-2"
           >
+            <ArrowLeft className="h-4 w-4" />
             Vissza a főoldalra
           </button>
-        </div>
-      </div>
+        </StatusCard>
+      </AuthStage>
     );
   }
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4" style={{
-        background: 'linear-gradient(to bottom, #1a1a2e 0%, #0f0f1e 100%)'
-      }}>
-        <div className="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl" style={{
-          background: 'rgba(26, 26, 46, 0.8)',
-          border: '1px solid rgba(168, 85, 247, 0.3)',
-          backdropFilter: 'blur(10px)'
-        }}>
-          <div className="p-8">
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-green-500/20 mb-6 animate-scale-check">
-                <CheckCircle2 className="w-10 h-10 text-green-400" />
-              </div>
-              
-              <h2 className="text-2xl font-black text-white mb-3">
-                Email megerősítve!
-              </h2>
-              <p className="text-gray-400 mb-2">
-                Az email címed sikeresen megerősítettük.
-              </p>
-              <p className="text-sm text-gray-500">
-                Átirányítás a főoldalra...
-              </p>
-            </div>
+      <AuthStage>
+        <StatusCard>
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-green-500/10 border border-green-500/30 mb-6 animate-scale-check shadow-[0_0_32px_rgba(16,185,129,0.16)]">
+            <CheckCircle2 className="w-10 h-10 text-green-400" />
           </div>
-        </div>
-
-        <style jsx>{`
-          @keyframes scale-check {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.2); }
-          }
-          .animate-scale-check {
-            animation: scale-check 0.6s ease-in-out;
-          }
-        `}</style>
-      </div>
+          <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-primary">LudusGen</p>
+          <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">
+            Email megerősítve!
+          </h2>
+          <p className="text-gray-400 font-bold leading-relaxed mb-2">
+            Az email címed sikeresen megerősítettük.
+          </p>
+          <p className="text-xs font-black uppercase tracking-widest text-gray-500 inline-flex items-center justify-center gap-2">
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            Átirányítás a főoldalra...
+          </p>
+        </StatusCard>
+      </AuthStage>
     );
   }
 
   return null;
+}
+
+function AuthStage({ children }) {
+  return (
+    <div className="relative isolate flex min-h-[100dvh] items-start justify-center overflow-y-auto overflow-x-hidden bg-[#03000a] px-4 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pt-[calc(env(safe-area-inset-top,0px)+6rem)] text-white sm:items-center sm:py-24">
+      <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute top-[-18%] left-[-12%] h-[44vw] w-[44vw] rounded-full bg-primary/25 blur-[140px]" />
+        <div className="absolute bottom-[-18%] right-[-12%] h-[44vw] w-[44vw] rounded-full bg-secondary/15 blur-[140px]" />
+        <div className="absolute top-[34%] left-[40%] h-[32vw] w-[32vw] rounded-full bg-accent/10 blur-[140px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.08),transparent_32%),linear-gradient(to_bottom,rgba(3,0,10,0.25),#03000a)]" />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function StatusCard({ children }) {
+  return (
+    <div className="relative z-10 my-auto w-full max-w-md overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 text-center shadow-[0_8px_32px_rgba(0,0,0,0.3)] backdrop-blur-xl sm:p-8">
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent" />
+      {children}
+    </div>
+  );
 }

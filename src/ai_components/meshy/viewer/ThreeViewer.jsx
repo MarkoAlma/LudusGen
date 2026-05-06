@@ -7,7 +7,7 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import {
-  syncCamera, buildPlaceholder,
+  syncCamera,
   createSunLight,
   applyLights, applyViewMode, applyWireframeOverlay, applyRigSkeletonOverlay,
   applySegmentHighlight,
@@ -706,9 +706,6 @@ const ThreeViewer = memo(forwardRef(({
       ground.userData.isGround = true;
       scene.add(ground);
 
-      const placeholder = buildPlaceholder(THREE, color);
-      scene.add(placeholder);
-
       const lightGroup = new THREE.Group();
       scene.add(lightGroup);
       const sunLight = createSunLight(THREE, scene);
@@ -738,7 +735,7 @@ const ThreeViewer = memo(forwardRef(({
       _paintCanvas.getContext('2d', { willReadFrequently: true });
 
       S.current = {
-        THREE, scene, camera, renderer, grid, lightGroup, placeholder,
+        THREE, scene, camera, renderer, grid, lightGroup,
         model: null, origMaterials: new Map(), cam,
         sunLight, _camDir: null,
         _wireCache: new Map(), _clayMats: new Map(), _uvMats: new Map(), _segEdgeCache: new Map(),
@@ -1153,7 +1150,12 @@ const ThreeViewer = memo(forwardRef(({
 
 
   const onPointerDown = useCallback((e) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Pointer capture can fail if the browser cancels the gesture mid-flight.
+    }
     if (!S.current) return;
     const { paintMode: pm } = paintRef.current;
     let dragMode = 'orbit';
@@ -1164,7 +1166,7 @@ const ThreeViewer = memo(forwardRef(({
     } else if (e.button !== 0) {
       dragMode = 'pan';
     }
-    S.current.drag = { active: true, mode: dragMode, x: e.clientX, y: e.clientY };
+    S.current.drag = { active: true, mode: dragMode, x: e.clientX, y: e.clientY, pointerId: e.pointerId };
     if (S.current.autoSpin) { S.current.autoSpin = false; if (onSpinStop) onSpinStop(); }
 
     // Paint first dot on pointerdown; per-surface undo snapshots are captured
@@ -1466,6 +1468,7 @@ const ThreeViewer = memo(forwardRef(({
   const onPointerMove = useCallback((e) => {
     if (!S.current) return;
     const { drag } = S.current;
+    if (drag.pointerId != null && e.pointerId !== drag.pointerId) return;
 
     // 3D paint: draw on model surface via raycasting
     if (drag.active && drag.mode === 'paint') {
@@ -1482,7 +1485,7 @@ const ThreeViewer = memo(forwardRef(({
     const { camTarget } = S.current;
 
     if (mode === 'model') {
-      const targetMesh = S.current.model || S.current.placeholder;
+      const targetMesh = S.current.model;
       if (targetMesh) targetMesh.rotation.y += dx * 0.012;
     } else if (mode === 'pan') {
       const spd = S.current.cam.radius * 0.0018;
@@ -1505,23 +1508,35 @@ const ThreeViewer = memo(forwardRef(({
     S.current.markDirty?.();
   }, []);
 
-  const onPointerUp = useCallback(() => {
-    if (S.current) {
-      if (S.current._currentPaintDecals?.length) {
-        if (!S.current._paintHistory) S.current._paintHistory = [];
-        S.current._paintHistory.push({ type: 'decals', decals: [...S.current._currentPaintDecals] });
-        if (S.current._paintHistory.length > 20) S.current._paintHistory.shift();
-      } else if (S.current._currentPaintStroke?.size) {
-        if (!S.current._paintHistory) S.current._paintHistory = [];
-        S.current._paintHistory.push([...S.current._currentPaintStroke.values()]);
-        if (S.current._paintHistory.length > 20) S.current._paintHistory.shift();
+  const onPointerEnd = useCallback((e) => {
+    if (!S.current) return;
+    const pointerId = S.current.drag?.pointerId;
+    if (pointerId != null && e?.pointerId != null && e.pointerId !== pointerId) return;
+
+    if (pointerId != null && e?.currentTarget?.hasPointerCapture?.(pointerId)) {
+      try {
+        e.currentTarget.releasePointerCapture(pointerId);
+      } catch {
+        // Browser may already have dropped capture during pointercancel/lostpointercapture.
       }
-      flushPendingPaintTextureUploads(S.current);
-      S.current._currentPaintStroke = null;
-      S.current._currentPaintDecals = null;
-      S.current.drag.active = false;
-      S.current._lastPaintUV = null;
     }
+
+    if (S.current._currentPaintDecals?.length) {
+      if (!S.current._paintHistory) S.current._paintHistory = [];
+      S.current._paintHistory.push({ type: 'decals', decals: [...S.current._currentPaintDecals] });
+      if (S.current._paintHistory.length > 20) S.current._paintHistory.shift();
+    } else if (S.current._currentPaintStroke?.size) {
+      if (!S.current._paintHistory) S.current._paintHistory = [];
+      S.current._paintHistory.push([...S.current._currentPaintStroke.values()]);
+      if (S.current._paintHistory.length > 20) S.current._paintHistory.shift();
+    }
+    flushPendingPaintTextureUploads(S.current);
+    S.current._currentPaintStroke = null;
+    S.current._currentPaintDecals = null;
+    S.current.drag.active = false;
+    S.current.drag.pointerId = null;
+    S.current._lastPaintUV = null;
+    S.current.markDirty?.();
   }, []);
 
   const onDoubleClick = useCallback((e) => {
@@ -1660,8 +1675,9 @@ const ThreeViewer = memo(forwardRef(({
       style={{ cursor: getCursor(), touchAction: 'none', userSelect: 'none', position: 'relative', zIndex: 0 }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerLeave={onPointerUp}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+      onLostPointerCapture={onPointerEnd}
       onDoubleClick={onDoubleClick}
       onContextMenu={e => e.preventDefault()}
     />

@@ -1,14 +1,9 @@
-import React, { useState, useCallback, useContext, useEffect, useRef } from "react";
+import React, { lazy, Suspense, useState, useCallback, useContext, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence, useSpring } from "framer-motion";
 import { ALL_MODELS, getModel, findModelGroup, findModelCat, getAudioSpeechModels } from "./models";
-import ChatPanel from "./ChatPanel";
-import ImagePanel from "./ImagePanel";
-import AudioPanel from "./AudioPanel";
 // Meshy is intentionally hidden for now, but kept in the codebase for later reuse.
 // import MeshyStudio from "./meshy/Meshy";
-import TrellisPanel from "./trellis/TrellisPanel";
-import TripoPanel from "./tripo/TripoPanel";
 import { MyUserContext } from "../context/MyUserProvider";
 import { useStudioPanels } from "../context/StudioPanelContext";
 import AiStudioSidebar from "../components/chat/AiStudioSidebar";
@@ -17,6 +12,35 @@ import BackgroundFilters from "../components/chat/BackgroundFilters";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import toast from "react-hot-toast";
 import { API_BASE } from "../api/client";
+
+const loadChatPanel = () => import("./ChatPanel");
+const loadImagePanel = () => import("./ImagePanel");
+const loadAudioPanel = () => import("./AudioPanel");
+const loadTrellisPanel = () => import("./trellis/TrellisPanel");
+const loadTripoPanel = () => import("./tripo/TripoPanel");
+const loadSpriteSheetPanel = () => import("./sprite/SpriteSheetPanel");
+
+const ChatPanel = lazy(loadChatPanel);
+const ImagePanel = lazy(loadImagePanel);
+const AudioPanel = lazy(loadAudioPanel);
+const TrellisPanel = lazy(loadTrellisPanel);
+const TripoPanel = lazy(loadTripoPanel);
+const SpriteSheetPanel = lazy(loadSpriteSheetPanel);
+
+function preloadStudioPanel(panelType) {
+  const loader = {
+    chat: loadChatPanel,
+    code: loadChatPanel,
+    image: loadImagePanel,
+    audio: loadAudioPanel,
+    trellis: loadTrellisPanel,
+    tripo: loadTripoPanel,
+    sprite: loadSpriteSheetPanel,
+  }[panelType];
+
+  if (!loader) return;
+  void loader().catch(() => {});
+}
 
 const PANEL_TYPE_TO_TAB = {
   chat: 'chat',
@@ -28,6 +52,7 @@ const PANEL_TYPE_TO_TAB = {
   image: 'image',
   audio: 'audio',
   music: 'music',
+  sprite: '2d',
 };
 
 export default function AIChat({ user, getIdToken }) {
@@ -38,6 +63,7 @@ export default function AIChat({ user, getIdToken }) {
     if (model.panelType === "image") return "image";
     if (model.panelType === "audio") return "audio";
     if (["trellis", "tripo"].includes(model.panelType)) return "3d";
+    if (model.panelType === "sprite") return "2d";
     return "chat";
   }, []);
 
@@ -46,6 +72,7 @@ export default function AIChat({ user, getIdToken }) {
     return ALL_MODELS.find(m => {
       if (tab === "image") return m.panelType === "image";
       if (tab === "3d") return ["trellis", "tripo"].includes(m.panelType);
+      if (tab === "2d") return m.panelType === "sprite";
       return m.panelType === "chat";
     }) || ALL_MODELS[0];
   }, []);
@@ -260,6 +287,39 @@ export default function AIChat({ user, getIdToken }) {
     setModelDropdownOpen(false);
   }, [getIdToken, isStudioMobile, setSearchParams, selectedAI, setStudioPanelOpen, setStudioPanelsOpen]);
 
+  const handlePreloadModel = useCallback((modelId) => {
+    const model = getModel(modelId);
+    if (model?.panelType) preloadStudioPanel(model.panelType);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+
+    let idleId = null;
+    let timeoutId = null;
+    let frameId = null;
+    const warmHeavyPanels = () => {
+      preloadStudioPanel("tripo");
+      timeoutId = window.setTimeout(() => preloadStudioPanel("trellis"), 120);
+    };
+
+    frameId = window.requestAnimationFrame(() => {
+      if ("requestIdleCallback" in window) {
+        idleId = window.requestIdleCallback(warmHeavyPanels, { timeout: 900 });
+      } else {
+        timeoutId = window.setTimeout(warmHeavyPanels, 240);
+      }
+    });
+
+    return () => {
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      if (idleId !== null && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+    };
+  }, []);
+
   const toggleGroup = useCallback((id) => {
     setOpenGroups((p) => {
       const n = new Set(p);
@@ -333,6 +393,7 @@ export default function AIChat({ user, getIdToken }) {
           toggleGroup={toggleGroup}
           toggleCat={toggleCat}
           handleSelectModel={handleSelectModel}
+          onPreloadModel={handlePreloadModel}
           setSidebarOpen={setSidebarOpen}
           onOpenJob={handleOpenJob}
           isImageGallery={imageGalleryActive}
@@ -366,12 +427,15 @@ export default function AIChat({ user, getIdToken }) {
         return <TrellisPanel {...props} />;
       case "tripo":
         return <TripoPanel {...props} />;
+      case "sprite":
+        return <SpriteSheetPanel {...props} />;
       default:
         return <ChatPanel {...props} />;
     }
   };
 
   const is3D = ["trellis", "tripo"].includes(selectedModel?.panelType);
+  const is2D = selectedModel?.panelType === "sprite";
 
   return (
     <div className="studio-mobile-composite flex w-full h-full bg-[#0a0a0f] overflow-hidden relative z-10 flex-1">
@@ -403,6 +467,7 @@ export default function AIChat({ user, getIdToken }) {
                 toggleGroup={toggleGroup}
                 toggleCat={toggleCat}
                 handleSelectModel={handleSelectModel}
+                onPreloadModel={handlePreloadModel}
                 setSidebarOpen={setSidebarOpen}
                 onOpenJob={handleOpenJob}
                 activeChatSessionId={activeChatSessionId}
@@ -425,7 +490,9 @@ export default function AIChat({ user, getIdToken }) {
             transition={{ duration: 0.2 }}
             className="flex-1 flex flex-col h-full w-full"
           >
-            {renderPanel()}
+            <Suspense fallback={null}>
+              {renderPanel()}
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </main>

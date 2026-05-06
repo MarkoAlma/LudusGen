@@ -4,11 +4,15 @@
 import { useCallback, useRef } from "react";
 import { getDoc, doc, updateDoc, setDoc } from "firebase/firestore";
 import { db } from "../../firebase/firebaseApp";
-import { getCachedThumbnail } from "../trellis/Glbthumbnail";
 import { persistGen, markHistorySaved } from "./useGenerationPersist";
 
 import { API_BASE as BASE_URL } from "../../config.js";
 
+
+async function getCachedThumbnailDeferred(...args) {
+  const { getCachedThumbnail } = await import("../trellis/Glbthumbnail");
+  return getCachedThumbnail(...args);
+}
 
 /**
  * @param {{
@@ -204,7 +208,7 @@ export function useTripoRig({
         if (d.modelUrl && blob) {
           try {
             const buf = await fetch(blob).then(r => r.arrayBuffer());
-            await getCachedThumbnail(buf, { width: 280, height: 280 }, d.modelUrl);
+            await getCachedThumbnailDeferred(buf, { width: 280, height: 280 }, d.modelUrl);
           } catch { }
         }
 

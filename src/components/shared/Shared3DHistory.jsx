@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+﻿import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   History, Search, Box, ChevronDown, Sparkles, Info, Eraser, Loader2, Download,
@@ -8,10 +8,9 @@ import { collection, query, where, orderBy, getDocs, limit, startAfter, onSnapsh
 import { db } from '../../firebase/firebaseApp';
 import HistoryCard from '../../ai_components/shared/HistoryCard';
 import { getItemTs } from '../../ai_components/trellis/utils';
-import { checkThumbnailCache } from '../../ai_components/trellis/Glbthumbnail';
 import { getHistoryThumbnailCacheKey } from '../../ai_components/shared/historyThumbnailCache';
 import { Tooltip } from '../../ai_components/meshy/ui/Primitives';
-import { getHistoryImageUrls, getModelPreviewImageUrl, isImageHistoryItem } from '../../ai_components/tripo/tripoImageHistoryUtils';
+import { getHistoryImageUrls, getModelPreviewImageUrl, isImageHistoryItem } from '../../ai_components/tripo/tripoImageHistoryLite';
 import { resolveHistoryCollectionForTab } from './historyCollectionMap';
 import toast from 'react-hot-toast';
 import './Shared3DHistory.css';
@@ -20,6 +19,12 @@ const PAGE_SIZE = 15;
 const HISTORY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 import { API_BASE as BASE_URL } from "../../config.js";
 
+
+async function checkThumbnailCacheDeferred(key) {
+  if (!key) return null;
+  const { checkThumbnailCache } = await import('../../ai_components/trellis/Glbthumbnail');
+  return checkThumbnailCache(key);
+}
 
 /* ─── Type color map ────────────────────────────────────────────────────── */
 const TYPE_COLORS = {
@@ -69,8 +74,8 @@ function SectionHeader({ label, icon: Icon, typeColor, count }) {
   );
 }
 
-/* ─── Empty state with CSS particle dots ────────────────────────────────── */
-function EmptyState({ accent, message }) {
+/* ─── Empty / loading state with CSS particle dots ─────────────────────── */
+function EmptyState({ accent, message, isLoading = false, icon: Icon = Box }) {
   const dots = useMemo(() => Array.from({ length: 9 }, (_, i) => i), []);
   return (
     <div style={{
@@ -91,22 +96,41 @@ function EmptyState({ accent, message }) {
               borderRadius: "50%",
               background: accent,
               left: x - 1.5, top: y - 1.5,
-              animation: `arch-pulse-dot ${1.4 + i * 0.15}s ease-in-out infinite`,
-              animationDelay: `${i * 0.15}s`,
+              animation: isLoading ? `arch-pulse-dot ${1.4 + i * 0.15}s ease-in-out infinite` : "none",
+              animationDelay: isLoading ? `${i * 0.15}s` : "0s",
+              opacity: isLoading ? 0.28 : 0.72,
+              transform: isLoading ? undefined : "scale(1.15)",
+              boxShadow: isLoading ? `0 0 8px ${accent}66` : `0 0 10px ${accent}55`,
             }} />
           );
         })}
+        <div style={{
+          position: "absolute",
+          inset: 14,
+          borderRadius: "50%",
+          border: `1px solid ${isLoading ? `${accent}30` : `${accent}40`}`,
+          background: `radial-gradient(circle at 50% 50%, ${isLoading ? `${accent}10` : `${accent}14`}, transparent 72%)`,
+          boxShadow: isLoading ? `0 0 18px ${accent}18` : `0 0 24px ${accent}1f`,
+        }} />
         {/* Center icon */}
         <div style={{
           position: "absolute", inset: 0,
           display: "flex", alignItems: "center", justifyContent: "center",
         }}>
-          <Box style={{ width: 20, height: 20, color: accent, opacity: 0.25 }} />
+          <Icon style={{
+            width: 20,
+            height: 20,
+            color: accent,
+            opacity: isLoading ? 0.42 : 0.9,
+            filter: isLoading ? "none" : `drop-shadow(0 0 10px ${accent}44)`,
+          }} />
         </div>
       </div>
       <p style={{
         fontFamily: "'Rajdhani', sans-serif",
-        color: "rgba(255,255,255,0.2)", fontSize: 10, fontWeight: 600,
+        color: isLoading ? "rgba(255,255,255,0.32)" : `${accent}dd`,
+        textShadow: isLoading ? "none" : `0 0 16px ${accent}22`,
+        fontSize: 10, fontWeight: 700,
         textTransform: "uppercase", letterSpacing: "0.2em", textAlign: "center", margin: 0,
       }}>
         {message}
@@ -279,22 +303,22 @@ export default function Shared3DHistory({
       const res = await fetch(BASE_URL + "/api/tripo/assets/upload", { method: "POST", headers: { Authorization: "Bearer " + t }, body: form });
       const d = await res.json();
       if (!d.success) throw new Error(d.message);
-      toast.success(`Feltöltve: ${d.filename}`);
+      toast.success(`Uploaded: ${d.filename}`);
       setActiveTab('upload');
       if (onSelect && d.taskId) onSelect({ id: d.historyId || d.taskId, taskId: d.taskId, source: 'upload', status: 'success', model_url: d.modelUrl || null });
-    } catch (e) { toast.error(`Feltöltés sikertelen: ${e.message}`); } finally { setAssetUploading(false); }
+    } catch (e) { toast.error(`Upload failed: ${e.message}`); } finally { setAssetUploading(false); }
   }, [getIdToken, onSelect]);
 
   const handleDeleteLocally = async (item) => {
-    if (!window.confirm(`Biztosan törlöd: "${item.prompt?.slice(0, 30) || 'Modell'}"?`)) return;
+    if (!window.confirm(`Are you sure you want to delete: "${item.prompt?.slice(0, 30) || 'Modell'}"?`)) return;
     try {
       const t = getIdToken ? await getIdToken() : "";
       const res = await fetch(BASE_URL + "/api/tripo/history/" + item.id, { method: "DELETE", headers: { Authorization: "Bearer " + t } });
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
       setHistory(prev => prev.filter(i => i.id !== item.id));
-      toast.success("Törölve.");
-    } catch (e) { toast.error("Törlés sikertelen: " + e.message); }
+      toast.success("Deleted.");
+    } catch (e) { toast.error("Delete failed: " + e.message); }
   };
 
   const handleExpiredLocally = useCallback(async (item) => {
@@ -313,7 +337,7 @@ export default function Shared3DHistory({
 
   const handleClearAll = useCallback(async () => {
     const label = activeTab === 'tripo' ? 'Tripo3D' : activeTab === 'trellis' ? 'Trellis' : 'Feltöltések';
-    if (!window.confirm(`Biztosan törlöd az összes ${label} elemet?`)) return;
+    if (!window.confirm(`Are you sure you want to delete all ${label} items?`)) return;
     setClearing(true);
     try {
       const t = getIdToken ? await getIdToken() : "";
@@ -321,8 +345,8 @@ export default function Shared3DHistory({
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
       setHistory(prev => prev.filter(i => (i.source || 'trellis') !== activeTab));
-      toast.success(`${data.deleted ?? 'Összes'} elem törölve.`);
-    } catch (e) { toast.error("Törlés sikertelen: " + e.message); } finally { setClearing(false); }
+      toast.success(`${data.deleted ?? 'All'} items deleted.`);
+    } catch (e) { toast.error("Delete failed: " + e.message); } finally { setClearing(false); }
   }, [activeTab, getIdToken]);
 
   const mergedHistory = useMemo(() => {
@@ -384,12 +408,14 @@ export default function Shared3DHistory({
     return false;
   }), [enrichedHistory, histQ, activeTab, subTab]);
 
-  const handleSelect = useCallback((item) => {
+  const handleSelect = useCallback(async (item) => {
     if (!onSelect) return;
+    const cachedThumbnail =
+      (await checkThumbnailCacheDeferred(getHistoryThumbnailCacheKey(item))) ||
+      (await checkThumbnailCacheDeferred(item?.model_url));
     const previewThumbnail =
       getModelPreviewImageUrl(item)
-      || checkThumbnailCache(getHistoryThumbnailCacheKey(item))
-      || checkThumbnailCache(item?.model_url)
+      || cachedThumbnail
       || item?.thumbnail
       || item?.thumbnail_url
       || null;
@@ -472,7 +498,7 @@ export default function Shared3DHistory({
           </div>
 
           {filtHist.length > 0 && (
-            <Tooltip text={`Összes ${activeTabDef.label} törlése`} side="bottom">
+            <Tooltip text={`Delete all ${activeTabDef.label}`} side="bottom">
               <button onClick={handleClearAll} disabled={clearing} style={{
                 background: "none", border: "1px solid rgba(255,255,255,0.07)",
                 cursor: clearing ? "not-allowed" : "pointer",
@@ -486,7 +512,7 @@ export default function Shared3DHistory({
               </button>
             </Tooltip>
           )}
-          <Tooltip text="Modelleket 7 napig tároljuk." side="bottom">
+          <Tooltip text="Models are stored for 7 days." side="bottom">
             <button style={{
               background: "none", border: "1px solid rgba(255,255,255,0.07)", cursor: "pointer",
               color: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center",
@@ -666,16 +692,7 @@ export default function Shared3DHistory({
       }}>
 
         {histLoad && (
-          <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
-            <div style={{ position: "relative", width: 32, height: 32 }}>
-              <div style={{
-                position: "absolute", inset: 0, borderRadius: "50%",
-                border: `1.5px solid ${accent}30`,
-                borderTop: `1.5px solid ${accent}`,
-                animation: "arch-shimmer 0.8s linear infinite",
-              }} />
-            </div>
-          </div>
+          <EmptyState accent={accent} message="Loading archive" isLoading />
         )}
 
         {!histLoad && activeTab === 'tripo' && filtHist.length === 0 && (
@@ -683,7 +700,11 @@ export default function Shared3DHistory({
         )}
 
         {!histLoad && filtHist.length === 0 && (
-          <EmptyState accent={accent} message={histQ ? "No matches found" : activeTab === 'upload' ? "No uploads yet" : "Archive empty"} />
+          <EmptyState
+            accent={activeTab === 'upload' ? '#fb7185' : histQ ? '#f59e0b' : '#ef4444'}
+            message={histQ ? "No matches found" : activeTab === 'upload' ? "No uploads yet" : "Archive empty"}
+            icon={histQ ? Search : History}
+          />
         )}
 
         {/* Tripo sections */}

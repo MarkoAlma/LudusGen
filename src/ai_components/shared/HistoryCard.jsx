@@ -1,17 +1,15 @@
 // shared/HistoryCard.jsx  — DAW / Game Asset Browser aesthetic
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Download, RotateCcw, Trash2, Box, Sparkles, AlertCircle, PersonStanding, Wand2, Scissors, Boxes, Images } from "lucide-react";
-import { getCachedThumbnail, checkThumbnailCache, isThumbnailUnsupported } from "../trellis/Glbthumbnail";
 import { fetchModelData } from "../trellis/utils";
 import { getHistoryThumbnailCacheKey, rememberResolvedHistoryThumbnail } from "./historyThumbnailCache";
 import {
-  ensureImageHistoryThumb,
   extractTripoPreviewImageUrls,
   getCachedImageHistoryThumb,
   getHistoryImageUrls,
   getModelPreviewImageUrl,
   isImageHistoryItem,
-} from "../tripo/tripoImageHistoryUtils";
+} from "../tripo/tripoImageHistoryLite";
 
 /* ─── CSS injection ──────────────────────────────────────────────────────── */
 const CARD_STYLE_ID = "__hcard-styles__";
@@ -104,6 +102,16 @@ function useContainerWidth(ref) {
 }
 
 const EXPIRED_URLS = new Set();
+
+async function loadGlbThumbnailTools() {
+  const { getCachedThumbnail, checkThumbnailCache, isThumbnailUnsupported } = await import("../trellis/Glbthumbnail");
+  return { getCachedThumbnail, checkThumbnailCache, isThumbnailUnsupported };
+}
+
+async function ensureImageHistoryThumbDeferred(...args) {
+  const { ensureImageHistoryThumb } = await import("../tripo/tripoImageHistoryUtils");
+  return ensureImageHistoryThumb(...args);
+}
 const TASK_PREVIEW_CACHE = new Map();
 const TASK_PREVIEW_MISSES = new Set();
 import { API_BASE as BASE_URL } from "../../config.js";
@@ -288,7 +296,7 @@ const HistoryCard = React.memo(function HistoryCard({
     let cancelled = false;
     setThumbLoading(true);
     setThumbError(false);
-    ensureImageHistoryThumb(item)
+    ensureImageHistoryThumbDeferred(item)
       .then((thumb) => {
         if (cancelled) return;
         if (thumb) setThumbnail(thumb);
@@ -334,6 +342,13 @@ const HistoryCard = React.memo(function HistoryCard({
           setThumbLoading(false);
           return;
         }
+
+        const {
+          getCachedThumbnail,
+          checkThumbnailCache,
+          isThumbnailUnsupported,
+        } = await loadGlbThumbnailTools();
+        if (cancelled) return;
 
         if (isThumbnailUnsupported(thumbnailCacheKey)) {
           setThumbError(true);

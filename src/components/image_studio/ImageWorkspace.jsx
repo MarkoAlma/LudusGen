@@ -85,7 +85,7 @@ function Lightbox({ images, startIndex, onClose, onDownload, downloadingKey, isD
         />
 
         {/* Gomb sáv alul */}
-        <div className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] left-1/2 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-nowrap items-center gap-2 rounded-2xl border border-white/10 bg-black/60 px-3 py-2 backdrop-blur-md sm:bottom-4 sm:gap-3 sm:px-4">
+        <div className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] left-1/2 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-nowrap items-center gap-1.5 rounded-2xl border border-white/10 bg-black/60 px-2.5 py-2 backdrop-blur-md sm:bottom-4 sm:gap-3 sm:px-4">
           {images.length > 1 && (
             <button
               onClick={() => setCurrent((c) => (c - 1 + images.length) % images.length)}
@@ -122,7 +122,7 @@ function Lightbox({ images, startIndex, onClose, onDownload, downloadingKey, isD
 
       {/* Bezárás */}
       <button
-        className="absolute top-6 right-6 w-10 h-10 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white hover:bg-white/10 transition-all"
+        className="absolute top-[calc(env(safe-area-inset-top,0px)+0.75rem)] right-3 sm:right-6 w-10 h-10 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-white hover:bg-white/10 transition-all"
         onClick={onClose}
       >
         <X className="w-5 h-5" />
@@ -176,7 +176,7 @@ function ImageCard({ img, idx, onZoom, onDownload, isDownloading, downloadDisabl
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="absolute inset-0 bg-gradient-to-t from-[#060410]/80 via-transparent to-transparent flex flex-col justify-end p-6 pointer-events-none"
+            className="absolute inset-0 bg-gradient-to-t from-[#060410]/80 via-transparent to-transparent flex flex-col justify-end p-3 sm:p-6 pointer-events-none"
           >
             {/* Gombsor — pointer events bekapcsolva */}
             <div className="flex items-center justify-between pointer-events-auto">
@@ -214,7 +214,7 @@ function ImageCard({ img, idx, onZoom, onDownload, isDownloading, downloadDisabl
 
 // ── Fő komponens ────────────────────────────────────────────────────────────────
 // ── Fő komponens ────────────────────────────────────────────────────────────────
-export default function ImageWorkspace({ isGenerating, images, onClear, error, selectedModel, genProgress = 0, genStatus = '', genElapsed = 0, activityLabel = 'Creating image', getIdToken }) {
+export default function ImageWorkspace({ isGenerating, images, onClear, error, warning, selectedModel, genProgress = 0, genStatus = '', genElapsed = 0, activityLabel = 'Creating image', getIdToken }) {
   const [lightboxIdx, setLightboxIdx] = useState(null);
   const [downloadingKey, setDownloadingKey] = useState(null);
   const [isDownloadingAll, setIsDownloadingAll] = useState(false);
@@ -288,16 +288,23 @@ export default function ImageWorkspace({ isGenerating, images, onClear, error, s
   const gridClass =
     images.length === 1
       ? 'flex justify-center'
-      : 'grid grid-cols-1 xl:grid-cols-2 gap-8';
+      : 'grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-8';
 
   return (
-    <div className="h-full w-full pt-8 px-8 md:px-12 pb-40 flex flex-col relative overflow-y-auto scrollbar-hide bg-transparent">
+    <div className="h-full w-full pt-4 px-3 sm:px-5 md:px-12 pb-32 sm:pb-40 flex flex-col relative overflow-y-auto scrollbar-hide bg-transparent">
 
       {/* Ambient glow */}
       <div
         className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1200px] h-[1200px] blur-[180px] opacity-[0.06] pointer-events-none z-0 transition-colors duration-1000"
         style={{ backgroundColor: selectedModel?.color || '#8b5cf6' }}
       />
+
+      {warning && !error && (
+        <div className="relative z-20 mb-4 rounded-2xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 text-left shadow-[0_0_30px_rgba(245,158,11,0.08)] backdrop-blur-xl">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-200">Gallery warning</p>
+          <p className="mt-1 text-[11px] font-bold leading-relaxed text-amber-50/85">{warning}</p>
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
 
@@ -330,19 +337,19 @@ export default function ImageWorkspace({ isGenerating, images, onClear, error, s
             className="flex-1 flex flex-col items-center justify-center text-center relative z-10"
           >
             {isGenerating ? (
-              <div className="flex flex-col items-center gap-10">
-                <div className="relative">
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{ repeat: Infinity, duration: 3, ease: 'linear' }}
-                    className="w-32 h-32 rounded-full border border-white/5 border-t-white/60 shadow-[0_0_50px_rgba(255,255,255,0.05)]"
-                  />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <Zap className="w-8 h-8 text-white animate-pulse" />
+                <div className="flex flex-col items-center gap-8 sm:gap-10 px-3">
+                  <div className="relative">
+                    <motion.div
+                      animate={{ rotate: 360 }}
+                      transition={{ repeat: Infinity, duration: 3, ease: 'linear' }}
+                      className="w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-white/5 border-t-white/60 shadow-[0_0_50px_rgba(255,255,255,0.05)]"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <Zap className="w-7 h-7 sm:w-8 sm:h-8 text-white animate-pulse" />
+                    </div>
                   </div>
-                </div>
                 <div className="space-y-5 flex flex-col items-center">
-                  <h3 className="text-2xl font-black text-white italic tracking-[0.4em] uppercase">
+                  <h3 className="text-lg sm:text-2xl font-black text-white italic tracking-[0.28em] sm:tracking-[0.4em] uppercase text-center">
                     {activityLabel}<span className="animate-pulse">...</span>
                   </h3>
                   {genStatus && (
@@ -416,12 +423,12 @@ export default function ImageWorkspace({ isGenerating, images, onClear, error, s
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
-          className="fixed bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-4 z-40 px-6 py-3 rounded-[2rem] bg-white/[0.02] backdrop-blur-3xl border border-white/5 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] left-1/2 z-40 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 sm:gap-4 rounded-[1.5rem] sm:rounded-[2rem] bg-white/[0.02] px-3 py-2.5 sm:px-6 sm:py-3 backdrop-blur-3xl border border-white/5 shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
         >
           <button
             onClick={downloadAllImages}
             disabled={isDownloadingAll || Boolean(downloadingKey)}
-            className="px-6 py-3 rounded-xl bg-white/5 border border-white/5 text-zinc-500 font-black text-[10px] uppercase tracking-[0.2em] hover:text-white hover:bg-white/10 transition-all flex items-center gap-3 disabled:cursor-wait disabled:opacity-60"
+            className="min-h-11 px-4 sm:px-6 py-3 rounded-xl bg-white/5 border border-white/5 text-zinc-500 font-black text-[10px] uppercase tracking-[0.18em] hover:text-white hover:bg-white/10 transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:cursor-wait disabled:opacity-60"
             title={isDownloadingAll ? 'Downloading...' : 'Download all'}
           >
             {isDownloadingAll ? (
@@ -434,10 +441,10 @@ export default function ImageWorkspace({ isGenerating, images, onClear, error, s
               </>
             )}
           </button>
-          <div className="w-px h-5 bg-white/5 mx-2" />
+          <div className="hidden sm:block w-px h-5 bg-white/5 mx-2" />
           <button 
             onClick={onClear}
-            className="px-6 py-3 rounded-xl bg-white text-black font-black text-[10px] uppercase tracking-[0.2em] shadow-xl hover:scale-105 transition-all flex items-center gap-3"
+            className="min-h-11 px-4 sm:px-6 py-3 rounded-xl bg-white text-black font-black text-[10px] uppercase tracking-[0.18em] shadow-xl hover:scale-105 transition-all flex items-center justify-center gap-2 sm:gap-3"
           >
             Clear screen <X className="w-4 h-4" />
           </button>

@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Lock, Eye, EyeOff, CheckCircle2, XCircle, Sparkles } from 'lucide-react';
+import { Lock, Eye, EyeOff, CheckCircle2, XCircle, Sparkles, ArrowLeft } from 'lucide-react';
 import { confirmPasswordReset, verifyPasswordResetCode } from 'firebase/auth';
 import { auth } from '../firebase/firebaseApp';
 import { useNavigate } from 'react-router-dom';
 import { useSearchParams } from 'react-router-dom';
 
 export default function ResetPassword() {
-    const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [oobCode, setOobCode] = useState('');
   const [email, setEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -18,14 +18,11 @@ export default function ResetPassword() {
   const [success, setSuccess] = useState(false);
   const navigate = useNavigate();
 
-
-  // ✅ Másolás/Beillesztés megakadályozása a jelszó mezőbe
   const handlePasswordCopyPaste = (e) => {
     e.preventDefault();
     return false;
   };
 
-  // Jelszó validáció
   const passwordValidation = {
     minLength: newPassword.length >= 8,
     hasUpperCase: /\p{Lu}/u.test(newPassword),
@@ -37,63 +34,56 @@ export default function ResetPassword() {
     passwordValidation.hasUpperCase &&
     passwordValidation.hasSpecialChar;
 
-  const doPasswordsMatch = 
-    newPassword !== '' && 
-    confirmPassword !== '' && 
+  const doPasswordsMatch =
+    newPassword !== '' &&
+    confirmPassword !== '' &&
     newPassword === confirmPassword;
 
   const isFormValid = isPasswordValid && doPasswordsMatch;
 
-useEffect(() => {
-  const code = searchParams.get('oobCode');
-  const mode = searchParams.get('mode');
+  useEffect(() => {
+    const code = searchParams.get('oobCode');
+    const mode = searchParams.get('mode');
 
-  console.log('URL params:', { mode, code: code ? 'exists' : 'missing' });
+    console.log('URL params:', { mode, code: code ? 'exists' : 'missing' });
 
-  // ✅ Ha nincs code, NE próbáld meg törölni a paramétereket
-  if (!code) {
-    // Csak akkor jelezz hibát, ha az oobCode state is üres (első betöltés)
-    if (!oobCode) {
+    if (!code) {
+      if (!oobCode) {
+        setError('Érvénytelen vagy lejárt link');
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (mode !== 'resetPassword') {
       setError('Érvénytelen vagy lejárt link');
       setLoading(false);
+      return;
     }
-    return;
-  }
 
-  if (mode !== 'resetPassword') {
-    setError('Érvénytelen vagy lejárt link');
-    setLoading(false);
-    return;
-  }
+    if (!oobCode) {
+      setOobCode(code);
+      setSearchParams({});
 
-  // ✅ CSAK AKKOR mentsd el, ha még nincs
-  if (!oobCode) {
-    setOobCode(code);
-    
-    // ✅ Paraméterek törlése UTÁN, hogy a verifyPasswordResetCode futhasson
-    setSearchParams({});
-
-    // Kód ellenőrzése és email lekérése
-    verifyPasswordResetCode(auth, code)
-      .then((emailAddress) => {
-        console.log('Email verified:', emailAddress);
-        setEmail(emailAddress);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error('Verification error:', err);
-        if (err.code === 'auth/expired-action-code') {
-          setError('A link lejárt. Kérj új jelszó-visszaállító emailt.');
-        } else if (err.code === 'auth/invalid-action-code') {
-          setError('Érvénytelen link. Lehet, hogy már használtad.');
-        } else {
-          setError('Hiba történt a link ellenőrzése során.');
-        }
-        setLoading(false);
-      });
-  }
-}, [searchParams, setSearchParams, oobCode]);
-
+      verifyPasswordResetCode(auth, code)
+        .then((emailAddress) => {
+          console.log('Email verified:', emailAddress);
+          setEmail(emailAddress);
+          setLoading(false);
+        })
+        .catch((err) => {
+          console.error('Verification error:', err);
+          if (err.code === 'auth/expired-action-code') {
+            setError('A link lejárt. Kérj új jelszó-visszaállító emailt.');
+          } else if (err.code === 'auth/invalid-action-code') {
+            setError('Érvénytelen link. Lehet, hogy már használtad.');
+          } else {
+            setError('Hiba történt a link ellenőrzése során.');
+          }
+          setLoading(false);
+        });
+    }
+  }, [searchParams, setSearchParams, oobCode]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -105,8 +95,7 @@ useEffect(() => {
     try {
       await confirmPasswordReset(auth, oobCode, newPassword);
       setSuccess(true);
-      
-      // 3 másodperc múlva átirányítás a főoldalra
+
       setTimeout(() => {
         navigate('/');
       }, 1500);
@@ -126,72 +115,64 @@ useEffect(() => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{
-        background: 'linear-gradient(to bottom, #1a1a2e 0%, #0f0f1e 100%)'
-      }}>
-        <div className="w-8 h-8 border-4 border-purple-600/30 border-t-purple-600 rounded-full animate-spin" />
-      </div>
+      <AuthStage>
+        <StatusCard>
+          <div className="mx-auto mb-5 h-12 w-12 rounded-full border-4 border-white/10 border-t-primary animate-spin" />
+          <p className="text-sm font-black uppercase tracking-[0.28em] text-gray-400">Link ellenőrzése...</p>
+        </StatusCard>
+      </AuthStage>
     );
   }
 
   if (error && !email) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4" style={{
-        background: 'linear-gradient(to bottom, #1a1a2e 0%, #0f0f1e 100%)'
-      }}>
-        <div className="w-full max-w-md rounded-3xl p-8 text-center" style={{
-          background: 'rgba(26, 26, 46, 0.8)',
-          border: '1px solid rgba(168, 85, 247, 0.3)',
-          backdropFilter: 'blur(10px)'
-        }}>
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-red-500/20 mb-6">
+      <AuthStage>
+        <StatusCard>
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-red-500/10 border border-red-500/30 mb-6 shadow-[0_0_32px_rgba(239,68,68,0.16)]">
             <XCircle className="w-10 h-10 text-red-400" />
           </div>
-          <h2 className="text-2xl font-black text-white mb-3">Hiba történt</h2>
-          <p className="text-gray-400 mb-8">{error}</p>
+          <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-red-300">Password reset</p>
+          <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">Hiba történt</h2>
+          <p className="text-gray-400 font-bold leading-relaxed mb-8">{error}</p>
           <button
             onClick={() => navigate('/')}
-            style={{cursor: 'pointer'}}
-            className="w-full py-4 rounded-xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:shadow-2xl hover:shadow-purple-500/50 hover:scale-105 transition-all duration-300"
+            className="w-full min-h-12 rounded-xl border border-primary/50 bg-primary px-6 text-xs font-black uppercase tracking-widest text-white shadow-[0_0_30px_rgba(138,43,226,0.3)] transition-all hover:brightness-110 cursor-pointer inline-flex items-center justify-center gap-2"
           >
+            <ArrowLeft className="h-4 w-4" />
             Vissza a főoldalra
           </button>
-        </div>
-      </div>
+        </StatusCard>
+      </AuthStage>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{
-      background: 'linear-gradient(to bottom, #1a1a2e 0%, #0f0f1e 100%)'
-    }}>
-      <div className="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl" style={{
-        background: 'rgba(26, 26, 46, 0.8)',
-        border: '1px solid rgba(168, 85, 247, 0.3)',
-        backdropFilter: 'blur(10px)'
-      }}>
-        <div className="p-8">
+    <AuthStage>
+      <div className="relative z-10 my-auto w-full max-w-md overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.03] shadow-[0_8px_32px_rgba(0,0,0,0.3)] backdrop-blur-xl">
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent" />
+        <div className="p-6 md:p-8">
           {!success ? (
             <>
               <div className="text-center mb-8">
-                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-600 to-pink-600 mb-4">
-                  <Lock className="w-8 h-8 text-white" />
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 border border-primary/30 text-primary mb-4 shadow-[0_0_32px_rgba(138,43,226,0.24)]">
+                  <Lock className="w-8 h-8" />
                 </div>
-                <h2 className="text-3xl font-black text-white mb-2">
+                <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-primary">Security</p>
+                <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">
                   Új jelszó beállítása
                 </h2>
-                <p className="text-gray-400 mb-2">
-                  Fiók: <span className="text-purple-400 font-semibold">{email}</span>
+                <p className="text-gray-400 font-bold leading-relaxed">
+                  Fiók: <span className="text-primary">{email}</span>
                 </p>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-semibold text-purple-300 mb-2">
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 pl-1">
                     Új jelszó
                   </label>
                   <div className="relative">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 z-10">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 z-10">
                       <Lock className="w-5 h-5" />
                     </div>
                     <input
@@ -201,62 +182,52 @@ useEffect(() => {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-12 pr-12 py-3 rounded-xl bg-black/40 border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 transition-all"
+                      className="w-full h-12 pl-12 pr-12 rounded-xl bg-white/[0.04] border border-white/10 text-white font-bold placeholder-gray-600 hover:border-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.03] transition-all"
                       autoFocus
                     />
                     <button
                       type="button"
-                      style={{cursor:'pointer'}}
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-purple-400 transition-colors z-10"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-xl text-gray-400 hover:text-primary transition-colors z-10 cursor-pointer inline-flex items-center justify-center"
                     >
                       {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                     </button>
                   </div>
 
                   {newPassword !== '' && !isPasswordValid && (
-                    <div className="mt-2 space-y-1 validation-message">
-                      <div className={`flex items-center gap-1 text-xs transition-all duration-300 ${passwordValidation.minLength ? 'text-green-400' : 'text-red-400'}`}>
-                        {passwordValidation.minLength ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                        <span>Minimum 8 karakter</span>
-                      </div>
-                      <div className={`flex items-center gap-1 text-xs transition-all duration-300 ${passwordValidation.hasUpperCase ? 'text-green-400' : 'text-red-400'}`}>
-                        {passwordValidation.hasUpperCase ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                        <span>Legalább egy nagybetű</span>
-                      </div>
-                      <div className={`flex items-center gap-1 text-xs transition-all duration-300 ${passwordValidation.hasSpecialChar ? 'text-green-400' : 'text-red-400'}`}>
-                        {passwordValidation.hasSpecialChar ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                        <span>Legalább egy speciális karakter (!@#$%^&*...)</span>
-                      </div>
+                    <div className="mt-3 space-y-2 validation-message">
+                      <ValidationRow valid={passwordValidation.minLength}>Minimum 8 karakter</ValidationRow>
+                      <ValidationRow valid={passwordValidation.hasUpperCase}>Legalább egy nagybetű</ValidationRow>
+                      <ValidationRow valid={passwordValidation.hasSpecialChar}>Legalább egy speciális karakter (!@#$%^&*...)</ValidationRow>
                     </div>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-purple-300 mb-2">
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 pl-1">
                     Jelszó megerősítése
                   </label>
                   <div className="relative">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 z-10">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 z-10">
                       <Lock className="w-5 h-5" />
                     </div>
                     <input
-                        onCopy={handlePasswordCopyPaste}
-                        onCut={handlePasswordCopyPaste}
-                        onPaste={handlePasswordCopyPaste}
+                      onCopy={handlePasswordCopyPaste}
+                      onCut={handlePasswordCopyPaste}
+                      onPaste={handlePasswordCopyPaste}
                       type={showPassword ? 'text' : 'password'}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••"
-                      className={`w-full pl-12 pr-4 py-3 rounded-xl bg-black/40 border ${
+                      className={`w-full h-12 pl-12 pr-4 rounded-xl bg-white/[0.04] border ${
                         confirmPassword !== '' && !doPasswordsMatch
                           ? 'border-red-500/50'
-                          : 'border-purple-500/30'
-                      } text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 transition-all`}
+                          : 'border-white/10 hover:border-white/20 focus:border-primary/50'
+                      } text-white font-bold placeholder-gray-600 focus:outline-none focus:bg-white/[0.03] transition-all`}
                     />
                   </div>
                   {confirmPassword !== '' && !doPasswordsMatch && (
-                    <div className="flex items-center gap-1 mt-2 text-xs text-red-400 validation-message">
+                    <div className="flex items-center gap-2 mt-3 text-xs font-bold text-red-400 validation-message">
                       <XCircle className="w-3 h-3" />
                       <span>A jelszavak nem egyeznek</span>
                     </div>
@@ -266,7 +237,7 @@ useEffect(() => {
                 {error && (
                   <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/30 validation-message">
                     <XCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
-                    <span className="text-red-400 text-sm">{error}</span>
+                    <span className="text-red-300 text-sm font-bold">{error}</span>
                   </div>
                 )}
 
@@ -274,10 +245,10 @@ useEffect(() => {
                   type="submit"
                   disabled={!isFormValid || verifying}
                   style={{ cursor: (isFormValid && !verifying) ? 'pointer' : 'not-allowed' }}
-                  className={`w-full py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all duration-300 ${
+                  className={`w-full min-h-12 rounded-xl border px-6 text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all duration-300 ${
                     (isFormValid && !verifying)
-                      ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:shadow-2xl hover:shadow-purple-500/50 hover:scale-105'
-                      : 'bg-gradient-to-r from-purple-600/40 to-pink-600/40 text-white/50 cursor-not-allowed'
+                      ? 'bg-primary border-primary/50 text-white shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:brightness-110'
+                      : 'bg-white/5 border-white/10 text-white/40 cursor-not-allowed'
                   }`}
                 >
                   {verifying ? (
@@ -295,17 +266,19 @@ useEffect(() => {
               </form>
             </>
           ) : (
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-green-500/20 mb-6 animate-scale-check">
+            <div className="text-center py-4">
+              <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-green-500/10 border border-green-500/30 mb-6 animate-scale-check shadow-[0_0_32px_rgba(16,185,129,0.16)]">
                 <CheckCircle2 className="w-10 h-10 text-green-400" />
               </div>
-              <h2 className="text-2xl font-black text-white mb-3">
+              <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-primary">Security</p>
+              <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">
                 Sikeres mentés!
               </h2>
-              <p className="text-gray-400 mb-2">
+              <p className="text-gray-400 font-bold leading-relaxed mb-2">
                 A jelszavad sikeresen megváltozott.
               </p>
-              <p className="text-sm text-gray-500">
+              <p className="text-xs font-black uppercase tracking-widest text-gray-500 inline-flex items-center justify-center gap-2">
+                <Sparkles className="h-3.5 w-3.5 text-primary" />
                 Átirányítás a főoldalra...
               </p>
             </div>
@@ -338,6 +311,38 @@ useEffect(() => {
           }
         }
       `}</style>
+    </AuthStage>
+  );
+}
+
+function AuthStage({ children }) {
+  return (
+    <div className="relative isolate flex min-h-[100dvh] items-start justify-center overflow-y-auto overflow-x-hidden bg-[#03000a] px-4 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pt-[calc(env(safe-area-inset-top,0px)+6rem)] text-white sm:items-center sm:py-24">
+      <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute top-[-18%] left-[-12%] h-[44vw] w-[44vw] rounded-full bg-primary/25 blur-[140px]" />
+        <div className="absolute bottom-[-18%] right-[-12%] h-[44vw] w-[44vw] rounded-full bg-secondary/15 blur-[140px]" />
+        <div className="absolute top-[34%] left-[40%] h-[32vw] w-[32vw] rounded-full bg-accent/10 blur-[140px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.08),transparent_32%),linear-gradient(to_bottom,rgba(3,0,10,0.25),#03000a)]" />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function StatusCard({ children }) {
+  return (
+    <div className="relative z-10 my-auto w-full max-w-md overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 text-center shadow-[0_8px_32px_rgba(0,0,0,0.3)] backdrop-blur-xl sm:p-8">
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent" />
+      {children}
+    </div>
+  );
+}
+
+function ValidationRow({ valid, children }) {
+  return (
+    <div className={`flex items-center gap-2 text-xs font-bold transition-all duration-300 ${valid ? 'text-green-400' : 'text-red-400'}`}>
+      {valid ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+      <span>{children}</span>
     </div>
   );
 }

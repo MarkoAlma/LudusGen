@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+﻿import { useState, useRef, useCallback } from 'react';
 import {
   defaultParams,
   fetchGlbAsBlob,
@@ -9,6 +9,15 @@ import {
 import { TRELLIS_ENHANCE_PROMPT, TRELLIS_SIMPLIFY_PROMPT } from '../ai_components/trellis/Constants';
 import { API_BASE } from '../api/client';
 
+// Strip AI response artifacts (Negative prompt:, Prompt:, labels, etc.)
+function sanitizeTrellisPrompt(raw) {
+  let t = (raw || '').trim()
+    .replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/i, '').trim()
+    .replace(/\bnegative[\s_-]?prompt\s*:.*$/is, '').trim()
+    .replace(/^(?:(?:enhanced|simplified|optimized|final)\s+)?(?:prompt|output|result)\s*:\s*/i, '').trim()
+    .replace(/\n\s*(?:note|notes|tip|warning|caution)\s*:.*$/is, '').trim();
+  return t;
+}
 export function useTrellisLogic(userId, getIdToken) {
   const [prompt, setPrompt] = useState("");
   const [genStatus, setGenStatus] = useState("idle");
@@ -82,7 +91,7 @@ export function useTrellisLogic(userId, getIdToken) {
       });
 
       const data = await res.json();
-      if (!data.success) throw new Error(data.message || "Generálás sikertelen");
+      if (!data.success) throw new Error(data.message || "Generation failed");
 
       const blobUrl = await fetchGlbAsBlob(data.glb_url, getIdToken);
       setModelUrl(blobUrl);
@@ -151,7 +160,7 @@ export function useTrellisLogic(userId, getIdToken) {
         throw new Error(errMsg);
       }
       const json = await res.json();
-      if (!json.success) throw new Error(json.message || "API hiba");
+      if (!json.success) throw new Error(json.message || "API error");
       const raw = (json.content || "").trim();
       const cleaned = raw
         .replace(/^```json\s*/i, "")
@@ -160,14 +169,14 @@ export function useTrellisLogic(userId, getIdToken) {
         .trim();
       try {
         const parsed = JSON.parse(cleaned);
-        if (parsed?.prompt) setPrompt(parsed.prompt.trim());
-        else if (cleaned) setPrompt(cleaned);
+        if (parsed?.prompt) setPrompt(sanitizeTrellisPrompt(parsed.prompt));
+        else if (cleaned) setPrompt(sanitizeTrellisPrompt(cleaned));
       } catch {
-        if (cleaned) setPrompt(cleaned);
+        if (cleaned) setPrompt(sanitizeTrellisPrompt(cleaned));
       }
     } catch (err) {
       console.warn("Enhance failed:", err);
-      setEnhanceError(err.message || "Enhance sikertelen");
+      setEnhanceError(err.message || "Prompt enhancement failed");
     } finally {
       setEnhancing(false);
     }
@@ -200,12 +209,12 @@ export function useTrellisLogic(userId, getIdToken) {
         throw new Error(errMsg);
       }
       const json = await res.json();
-      if (!json.success) throw new Error(json.message || "API hiba");
+      if (!json.success) throw new Error(json.message || "API error");
       const raw = (json.content || "").trim();
-      if (raw) setPrompt(raw);
+      if (raw) setPrompt(sanitizeTrellisPrompt(raw));
     } catch (err) {
       console.warn("Dechant failed:", err);
-      setEnhanceError(err.message || "Simplify sikertelen");
+      setEnhanceError(err.message || "Prompt simplification failed");
     } finally {
       setEnhancing(false);
     }
