@@ -158,11 +158,11 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
           {isPending && (
             <motion.div
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="absolute inset-0 z-50 bg-[#0a0a0f]/90 backdrop-blur-3xl flex flex-col items-center justify-center text-center p-10"
+              className="absolute inset-0 z-50 bg-[#0a0a0f]/90 backdrop-blur-3xl flex flex-col items-center justify-center text-center px-5 py-8 sm:p-10"
             >
               <div className="relative group">
-                <div className="w-24 h-24 rounded-[2rem] bg-primary/10 border border-primary/20 flex items-center justify-center mb-10 shadow-primary-heavy animate-pulse">
-                  <Sparkles className="w-10 h-10 text-primary" />
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-[2rem] bg-primary/10 border border-primary/20 flex items-center justify-center mb-8 sm:mb-10 shadow-primary-heavy animate-pulse">
+                  <Sparkles className="w-8 h-8 sm:w-10 sm:h-10 text-primary" />
                 </div>
                 <motion.div
                   animate={{ rotate: 360 }}
@@ -170,11 +170,11 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
                   className="absolute -inset-4 rounded-full border border-dashed border-white/5"
                 />
               </div>
-              <h2 className="text-3xl font-black text-white italic tracking-[0.2em] uppercase mb-4">Spatial Forge Active</h2>
-              <p className="text-primary/60 max-w-sm font-bold text-[10px] uppercase tracking-[0.4em] leading-relaxed mb-8 opacity-80">
+              <h2 className="text-2xl sm:text-3xl font-black text-white italic tracking-[0.16em] sm:tracking-[0.2em] uppercase mb-4">Spatial Forge Active</h2>
+              <p className="text-primary/60 max-w-sm font-bold text-[10px] uppercase tracking-[0.24em] sm:tracking-[0.4em] leading-relaxed mb-8 opacity-80">
                 Assembling neural voxels into high-fidelity mesh clusters
               </p>
-              <div className="w-64">
+              <div className="w-full max-w-64">
                 <PBar value={progressValue} />
                 <p className="text-[10px] font-mono text-zinc-600 mt-4 tracking-widest uppercase">
                   {progressLabel}
@@ -192,7 +192,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.97 }}
               transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-              className="absolute inset-0 z-50 bg-[#0a0a0f]/92 backdrop-blur-3xl flex flex-col items-center justify-center text-center p-10"
+              className="absolute inset-0 z-50 bg-[#0a0a0f]/92 backdrop-blur-3xl flex flex-col items-center justify-center text-center px-5 py-8 sm:p-10"
             >
               {/* Error icon */}
               <motion.div
@@ -247,12 +247,12 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
         </AnimatePresence>
 
         {!modelUrl && !isPending && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-10 pointer-events-none">
-            <div className="w-24 h-24 rounded-[2.5rem] bg-white/[0.01] border border-white/5 flex items-center justify-center mb-10">
-              <Box className="w-10 h-10 text-zinc-900" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5 py-8 sm:p-10 pointer-events-none">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-[2.5rem] bg-white/[0.01] border border-white/5 flex items-center justify-center mb-8 sm:mb-10">
+              <Box className="w-8 h-8 sm:w-10 sm:h-10 text-zinc-900" />
             </div>
-            <h2 className="text-2xl font-black text-zinc-800 italic tracking-[0.4em] uppercase mb-4 opacity-50">Void Space Zero.</h2>
-            <p className="text-zinc-900/40 max-w-sm font-black text-[9px] uppercase tracking-[0.5em] italic">Execute spatial directive to inhabit viewport</p>
+            <h2 className="text-xl sm:text-2xl font-black text-zinc-800 italic tracking-[0.22em] sm:tracking-[0.4em] uppercase mb-4 opacity-50">Void Space Zero.</h2>
+            <p className="text-zinc-900/40 max-w-sm font-black text-[9px] uppercase tracking-[0.28em] sm:tracking-[0.5em] italic">Execute spatial directive to inhabit viewport</p>
           </div>
         )}
 
@@ -282,8 +282,8 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
         </div>
 
         {/* ── BOTTOM HUD ── */}
-        <div className="absolute inset-x-2 bottom-4 sm:bottom-8 flex items-center justify-center gap-3 z-40">
-          <div className="max-w-full overflow-x-auto bg-[#0a0a0f]/60 backdrop-blur-3xl px-2 sm:px-4 py-2.5 rounded-2xl border border-white/5 flex items-center gap-3 sm:gap-5 shadow-2xl">
+        <div className="absolute inset-x-2 bottom-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] sm:bottom-8 flex items-center justify-center gap-3 z-40">
+          <div className="max-w-full overflow-x-auto bg-[#0a0a0f]/60 backdrop-blur-3xl px-2 sm:px-4 py-2.5 rounded-2xl border border-white/5 flex items-center gap-2 sm:gap-5 shadow-2xl">
             <div className="flex items-center gap-2 pr-4 border-r border-white/5">
               <IconBtn icon={<RotateCcw className="w-4 h-4" />} tip="Reset Camera" onClick={() => camP("reset")} />
               <IconBtn icon={<Camera className="w-4 h-4" />} tip="Front View" onClick={() => camP("front")} />
@@ -318,25 +318,25 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
         </div>
 
         {activeItem && !isPending && (
-          <div className="absolute top-20 left-10 flex items-center gap-3">
+          <div className="absolute top-4 left-4 right-4 sm:top-20 sm:left-10 sm:right-auto flex items-center gap-3">
             <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-emerald-glow" />
-            <p className="text-[10px] font-black text-white/30 uppercase tracking-[0.3em] italic">Active Node: {activeItem.name || 'Nexus Alpha'}</p>
+            <p className="truncate text-[10px] font-black text-white/30 uppercase tracking-[0.2em] sm:tracking-[0.3em] italic">Active Node: {activeItem.name || 'Nexus Alpha'}</p>
           </div>
         )}
       </div>
 
       {activeItem && !isPending && (
-        <div className="h-10 bg-[#0a0a0f] border-t border-white/5 px-6 flex items-center justify-between relative overflow-hidden">
+        <div className="h-10 bg-[#0a0a0f] border-t border-white/5 px-3 sm:px-6 flex items-center justify-between relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-primary/5 via-transparent to-transparent opacity-50" />
           <div className="relative z-10 text-[8px] font-black uppercase tracking-[0.4em] text-zinc-600 italic flex items-center gap-2">
             <div className="w-2 h-0.5 bg-primary/30" />
             Spatial Logic Stream v2.4.0
           </div>
-          <div className="flex items-center gap-8 relative z-10">
-            <span className="text-[8px] font-black text-zinc-700 uppercase tracking-widest flex items-center gap-2">
+          <div className="flex items-center gap-3 sm:gap-8 relative z-10">
+            <span className="hidden sm:flex text-[8px] font-black text-zinc-700 uppercase tracking-widest items-center gap-2">
               Neural Precision: <span className="text-emerald-500/60">Optimized</span>
             </span>
-            <div className="w-[1px] h-3 bg-white/5" />
+            <div className="hidden sm:block w-[1px] h-3 bg-white/5" />
             <span className="text-[8px] font-black text-zinc-700 uppercase tracking-widest">
               Latency: <span className="text-zinc-500">14ms</span>
             </span>

@@ -97,6 +97,7 @@ import {
   TEXTURE_MODEL_VERSIONS,
 } from "./constants";
 import { streamTaskStatus, uploadViaTripoSts } from "./tripoTransfers";
+import { uploadAsset as uploadTripoAsset } from "../../api/client";
 import { resolveTripoModelUrl, resolveTripoUrlNode } from "./utils/modelUrl";
 import { estimateTripoPanelGenerationCost } from "./tripoGenerationCost";
 import {
@@ -234,7 +235,7 @@ async function fetchSelectedHistoryTaskPreviewImageUrl(taskId, getIdToken) {
 
 // Module-level store: survives TripoPanel unmount/remount within the same session tab.
 // Replaces sessionStorage — avoids stale URLs on tab duplication and is invisible to React lifecycle.
-let _pendingModel = null; // { url: string, taskId: string } | null
+let _pendingModel = null; // { url: string, taskId: string, mode?: string } | null
 let _selHistId = null; // string | null
 
 const NAV = [
@@ -2531,14 +2532,20 @@ export default function TripoPanel({
     if (!pending) return;
     _pendingModel = null;
     if (!pending.url) return;
-    setLoadingId(null);
-    setModelUrl(pending.url);
-    setViewMode("uv");
     setGenStatus("succeeded");
-    if (pending.taskId) {
-      const pendingHistId = `tripo_${pending.taskId}`;
-      setViewerHistId(pendingHistId);
-    }
+    const pendingHistId = pending.taskId
+      ? `tripo_${pending.taskId}`
+      : `tripo_restore_${Date.now()}`;
+    const restoreItem = {
+      id: pendingHistId,
+      taskId: pending.taskId || null,
+      model_url: pending.url,
+      status: "succeeded",
+      source: "tripo",
+      ...(pending.mode ? { mode: pending.mode } : {}),
+    };
+    setViewerHistId(pendingHistId);
+    void loadHistoryIntoViewer(restoreItem, { showLoading: true });
   }, []);
 
   useEffect(() => {
@@ -3536,22 +3543,7 @@ export default function TripoPanel({
       setAssetUploading(true);
       const instanceId = Math.random().toString(36).substring(2, 9);
       try {
-        const uploadedFile = await uploadViaTripoSts({
-          getIdToken,
-          kind: "model",
-          file,
-        });
-        const headers = await authH();
-        const res = await fetch(BASE_URL + "/api/tripo/assets/import", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            file: uploadedFile,
-            filename: file.name,
-            fileSize: file.size,
-          }),
-        });
-        const d = await res.json();
+        const d = await uploadTripoAsset(file, getIdToken);
         if (!d.success)
           throw new Error(formatApiError(d, "Asset upload failed"));
         toast.success(`Asset uploaded: ${file.name}`);
@@ -5757,7 +5749,11 @@ export default function TripoPanel({
       // Persist the durable Firestore URL so TripoPanel can load it on next mount.
       // Blob URLs are revoked on unmount and must not be stored here.
       if (resolvedModelUrl) {
-        _pendingModel = { url: resolvedModelUrl, taskId: inst.taskId };
+        _pendingModel = {
+          url: resolvedModelUrl,
+          taskId: inst.taskId,
+          mode: inst.mode,
+        };
       }
 
       refreshCredits?.();
@@ -6859,70 +6855,21 @@ export default function TripoPanel({
               style={{ padding: "6px 10px 10px", flexShrink: 0 }}
             >
               <div
-                className="tp-action-card tp-generation-card"
-                style={{
-                  position: "relative",
-                  borderRadius: 12,
-                  background: "transparent",
-                  border: "none",
-                  overflow: "hidden",
-                  borderLeft: "none",
-                  boxShadow: "none",
-                }}
+                className="glass-panel p-3 flex flex-col gap-3 relative overflow-hidden bg-white/[0.02]"
               >
-                <div
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: 140,
-                    height: 70,
-                    background:
-                      "radial-gradient(ellipse at 0% 0%, rgba(47,140,255,0.16) 0%, transparent 70%)",
-                    pointerEvents: "none",
-                  }}
-                />
+                <div className="pointer-events-none absolute -top-10 -left-10 w-40 h-40 bg-sky-400/10 blur-[50px] rounded-full" />
+                <div className="pointer-events-none absolute -bottom-10 -right-10 w-40 h-40 bg-purple-500/10 blur-[50px] rounded-full" />
 
                 {/* Model name row */}
-                <div
-                  style={{
-                    padding: "10px 12px 0",
-                    position: "relative",
-                    zIndex: 1,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      marginBottom: 8,
-                    }}
-                  >
-                    <span
-                      className="tp-asset-name-label"
-                      style={{
-                        fontSize: 8,
-                        fontWeight: 700,
-                        color: "rgba(139,220,255,0.88)",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.18em",
-                        fontFamily: "'JetBrains Mono', monospace",
-                      }}
-                    >
+                <div className="relative z-10 flex flex-col gap-2">
+                  <div className="flex items-center gap-3">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-sky-200/80">
                       ASSET NAME
                     </span>
-                    <div
-                      style={{
-                        flex: 1,
-                        height: 1,
-                        background:
-                          "linear-gradient(90deg, rgba(139,220,255,0.32), rgba(138,43,226,0.18), rgba(255,255,255,0.03))",
-                      }}
-                    />
+                    <div className="h-[1px] flex-1 bg-gradient-to-r from-sky-400/20 via-purple-500/10 to-transparent" />
                   </div>
                   <input
-                    className="tp-input tp-asset-name-input"
+                    className="w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm font-bold placeholder:text-zinc-500 focus:outline-none focus:border-sky-400/50 focus:bg-white/[0.06] transition-all duration-300"
                     placeholder={
                       prompt
                         ? prompt.trim().split(/\s+/).slice(0, 2).join(" ") ||
@@ -6931,27 +6878,11 @@ export default function TripoPanel({
                     }
                     value={modelName}
                     onChange={(e) => setModelName(e.target.value)}
-                    style={{
-                      width: "100%",
-                      fontSize: 11,
-                      height: 32,
-                      borderRadius: 8,
-                      background: "transparent",
-                      border: "none",
-                      color: "#f8fafc",
-                      letterSpacing: "0.04em",
-                    }}
                   />
                 </div>
 
                 {/* Generate / Running area */}
-                <div
-                  style={{
-                    padding: "8px 12px 10px",
-                    position: "relative",
-                    zIndex: 1,
-                  }}
-                >
+                <div className="relative z-10">
                   {pendingCountdown !== null ? (
                     <div className="fade-up">
                       <div
@@ -7253,17 +7184,15 @@ export default function TripoPanel({
                           ))}
                         </div>
                       )}
-                      <button
-                        className={"tp-gen-btn" + (canGen ? " go" : " no")}
+                      <motion.button
+                        whileTap={{ scale: 0.97 }}
+                        className={`w-full h-12 rounded-xl flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-300 ${
+                          canGen
+                            ? "bg-[#8a2be2] text-white border border-[#8a2be2]/50 shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:bg-[#9c40f4] hover:shadow-[0_0_40px_rgba(138,43,226,0.5)]"
+                            : "bg-white/[0.03] text-zinc-500 border border-white/5 cursor-not-allowed"
+                        }`}
                         onClick={handleGen}
                         disabled={!canGen}
-                        style={{
-                          height: 48,
-                          borderRadius: 10,
-                          width: "100%",
-                          fontSize: 12,
-                          letterSpacing: "0.12em",
-                        }}
                         title={
                           activeTasksRunningCount >= PARALLEL_LIMIT
                             ? `Maximum parallel tasks reached (${PARALLEL_LIMIT}/${PARALLEL_LIMIT})`
@@ -7272,23 +7201,12 @@ export default function TripoPanel({
                       >
                         {genLabel}
                         {canGen && (
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 4,
-                              marginLeft: 10,
-                              paddingLeft: 10,
-                              borderLeft: "1px solid rgba(255,255,255,0.18)",
-                            }}
-                          >
-                            <CoinIcon size={13} />
-                            <span style={{ fontSize: 13, fontWeight: 900 }}>
-                              {genCost}
-                            </span>
+                          <div className="flex items-center gap-1.5 ml-3 pl-3 border-l border-white/20">
+                            <CoinIcon size={14} />
+                            <span className="text-[13px] font-black">{genCost}</span>
                           </div>
                         )}
-                      </button>
+                      </motion.button>
                     </>
                   )}
                 </div>

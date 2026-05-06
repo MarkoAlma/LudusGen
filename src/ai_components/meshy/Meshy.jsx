@@ -40,6 +40,7 @@ import StudioLayout from "../../components/shared/StudioLayout";
 import { useStudioPanels } from "../../context/StudioPanelContext";
 import { API_BASE as API_BASE_RAW } from "../../api/client";
 import { useJobs } from "../../context/JobsContext";
+import { ENABLE_MESHY } from "../../config/featureFlags";
 
 // ── Sub-modules ────────────────────────────────────────────────────────────
 import ThreeViewer from "./viewer/ThreeViewer";
@@ -536,6 +537,8 @@ function WireframeControl({
 }
 
 export default function MeshyPanel({ selectedModel, getIdToken, userId, isGlobalOpen, toggleGlobalSidebar, globalSidebar }) {
+  if (!ENABLE_MESHY) return null;
+
   const { registerPanel, unregisterPanel } = useStudioPanels();
   const { jobs, addJob, updateJob, markJobDoneAndSeen, markJobError } = useJobs();
   const color = selectedModel?.color || "#06b6d4";
