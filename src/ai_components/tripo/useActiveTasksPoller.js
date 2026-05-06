@@ -4,7 +4,8 @@ import { streamTaskStatus } from "./tripoTransfers";
 import { resolveTripoModelUrl } from "./utils/modelUrl";
 
 const POLL_MS = 2500;
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { API_BASE as BASE_URL } from "../../config.js";
+
 
 function debounce(fn, ms) {
   let timer;

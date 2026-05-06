@@ -52,7 +52,8 @@ const CategoryLabel = ({ category, className = "" }) => (
 
 const ADMIN_UIDS = ["T7fU9Zp3N5M9wz2G8xQ4L1rV6bY2"];
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { API_BASE } from "../config.js";
+
 const HIDDEN_CONTENT_STATUSES = new Set(["hidden", "deleted", "removed"]);
 const isVisibleComment = (comment) => {
   if (!comment || comment.isHidden === true || comment.deletedAt) return false;
@@ -964,6 +965,7 @@ export default function ForumPost({
   const cat = CATEGORIES[post?.category] || CATEGORIES.code;
   const color = cat.color;
   const isCommunityAuthenticated = !!(currentUserId || globalUser?.uid);
+
   const currentAuthorProfile = useMemo(() => {
     const uid = currentUserId || globalUser?.uid;
     if (!uid && !globalUser) return null;
@@ -971,6 +973,7 @@ export default function ForumPost({
     return {
       uid,
       displayName: globalUser?.displayName || "",
+
       name: globalUser?.name || globalUser?.displayName || "",
       email: globalUser?.email || "",
       profilePicture: globalUser?.profilePicture || globalUser?.photoURL || null,

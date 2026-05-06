@@ -434,7 +434,7 @@ const NOTIF_COLORS = {
 
 const NotifDropdown = ({ notifs, onNotifClick, onDeleteAll, onDeleteOne, onClose }) => {
   return (
-    <div className="absolute right-0 top-full w-80 rounded-2xl overflow-hidden mt-2"
+    <div className="fixed sm:absolute left-4 right-4 sm:left-auto sm:right-0 top-50 sm:top-full w-auto sm:w-80 rounded-2xl overflow-hidden mt-2"
       style={{ zIndex: 100000, background: "#13111c", border: "1px solid rgba(255,255,255,0.08)", boxShadow: "0 20px 60px rgba(0,0,0,0.6)" }}>
       <div className="flex items-center justify-between px-4 py-3 border-b border-white/5">
         <span className="text-white/90 font-semibold text-sm">Notifications</span>
@@ -1517,6 +1517,7 @@ export default function Forum() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [sortBy, setSortBy] = useState("hot");
   const [search, setSearch] = useState("");
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const [newPostOpen, setNewPostOpen] = useState(false);
   const [editingPost, setEditingPost] = useState(null);
   const [openPost, setOpenPost] = useState(null);
@@ -1577,7 +1578,24 @@ export default function Forum() {
   const userMenuRef = useRef(null);
   const initialSlugRef = useRef(false);
   const loadMoreSentinelRef = useRef(null);
+  const assetRequestSeqRef = useRef(0);
   const loadMoreThrottleRef = useRef(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowBackToTop(window.scrollY > 720);
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const scrollToForumTop = useCallback(() => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  }, []);
 
   const unreadCount = notifications.filter(n => !n.read).length;
   const accentColor = CATEGORIES.find(c => c.id === activeCategory)?.color || "#a78bfa";
@@ -3161,6 +3179,27 @@ export default function Forum() {
       </div>
 
       {sharedModals}
+
+      {createPortal(
+        <AnimatePresence>
+          {showBackToTop && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.96 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              onClick={scrollToForumTop}
+              className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] right-6 z-[100000] flex h-12 items-center gap-2 rounded-full border border-purple-400/35 bg-[#120b1f]/90 px-4 text-[11px] font-black uppercase tracking-[0.12em] text-white shadow-[0_14px_40px_rgba(0,0,0,0.5),0_0_24px_rgba(139,92,246,0.22)] backdrop-blur-2xl transition-all hover:border-purple-400/60 hover:bg-[#1a102a] active:scale-95 pointer-events-auto md:hidden"
+              aria-label="Back to top"
+            >
+              <ArrowUp className="w-4 h-4 text-purple-400" />
+              Top
+            </motion.button>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </div>
   );
 }

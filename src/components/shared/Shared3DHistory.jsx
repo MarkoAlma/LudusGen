@@ -17,7 +17,8 @@ import './Shared3DHistory.css';
 
 const PAGE_SIZE = 15;
 const HISTORY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { API_BASE as BASE_URL } from "../../config.js";
+
 
 async function checkThumbnailCacheDeferred(key) {
   if (!key) return null;

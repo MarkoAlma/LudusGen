@@ -1,4 +1,5 @@
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { API_BASE as BASE_URL } from "../../config.js";
+
 
 async function getAuthToken(getIdToken) {
   return getIdToken ? await getIdToken() : "";

@@ -9,7 +9,9 @@ import {
   signInWithPopup,
 } from "firebase/auth";
 import axios from "axios";
-import { API_BASE } from "../api/client";
+import { API_BASE, ENDPOINTS } from "../api/client";
+
+const FORGOT_PASSWORD_TIMEOUT_MS = 20000;
 
 export const MyUserContext = createContext();
 
@@ -331,11 +333,18 @@ useEffect(() => {
 
   const resetPassword = async (email) => {
     try {
-      await axios.post(`${API_BASE}/api/forgot-password`, { email });
+      await axios.post(
+        `${API_BASE}${ENDPOINTS.FORGOT_PASSWORD}`,
+        { email: String(email || '').trim().toLowerCase() },
+        { timeout: FORGOT_PASSWORD_TIMEOUT_MS },
+      );
       setMsg({ resetSent: "If the account exists, we sent the email." });
     } catch (error) {
       console.log(error);
-      setMsg({ incorrectResetPwEmail: error.response?.data?.error || error.message });
+      const message = error?.code === 'ECONNABORTED'
+        ? 'The reset request timed out. Please try again in a moment.'
+        : (error.response?.data?.error || error.response?.data?.message || error.message);
+      setMsg({ incorrectResetPwEmail: message });
     }
   };
 
