@@ -106,7 +106,9 @@ function useContainerWidth(ref) {
 const EXPIRED_URLS = new Set();
 const TASK_PREVIEW_CACHE = new Map();
 const TASK_PREVIEW_MISSES = new Set();
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { API_BASE as BASE_URL } from "../../config.js";
+
+
 const historyCardVisibilityHandlers = new WeakMap();
 let historyCardVisibilityObserver = null;
 

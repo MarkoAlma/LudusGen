@@ -14,7 +14,8 @@ import { useSidebarState } from '../../hooks/useSidebarState';
 import { ALL_MODELS } from '../../ai_components/models';
 import { useStudioPanels } from '../../context/StudioPanelContext';
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { API_BASE } from "../../config.js";
+
 const ENHANCING_PROMPT_EDIT = `
 You are a prompt rewriter specialized for Qwen-Image-Edit running on ModelScope / DashScope.
 Qwen-Image-Edit is an IMAGE EDITING model — not a generation model.
@@ -1012,13 +1013,13 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
           </div>
 
           {/* Adaptive Aurora Glow Mesh */}
-          <div className="absolute inset-0 opacity-40 mix-blend-screen">
+          <div className="studio-aurora-layer absolute inset-0 opacity-40 mix-blend-screen">
             <div
-              className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full blur-[120px] animate-[aurora-flow_25s_infinite_alternate_ease-in-out]"
+              className="studio-aurora-blob absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full blur-[120px] animate-[aurora-flow_25s_infinite_alternate_ease-in-out]"
               style={{ background: `${themeColor}20` }}
             />
             <div
-              className="absolute bottom-[-10%] right-[-10%] w-[70%] h-[70%] rounded-full blur-[140px] animate-[aurora-flow_30s_infinite_alternate_reverse_ease-in-out]"
+              className="studio-aurora-blob absolute bottom-[-10%] right-[-10%] w-[70%] h-[70%] rounded-full blur-[140px] animate-[aurora-flow_30s_infinite_alternate_reverse_ease-in-out]"
               style={{ background: `${themeColor}15` }}
             />
           </div>

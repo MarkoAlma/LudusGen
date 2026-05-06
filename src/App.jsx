@@ -60,15 +60,21 @@ function App() {
   const isForumRoute = location.pathname.startsWith('/forum');
 
   useEffect(() => {
-    if (isAuthOpen) {
+    const isModalOpen = isAuthOpen || showCreditTopup;
+    
+    if (isModalOpen) {
       document.body.style.overflow = 'hidden';
+      setShowNavbar(false);
     } else {
       document.body.style.overflow = '';
+      setShowNavbar(true);
     }
+    
     return () => {
       document.body.style.overflow = '';
+      setShowNavbar(true);
     };
-  }, [isAuthOpen]);
+  }, [isAuthOpen, showCreditTopup, setShowNavbar]);
 
   useEffect(() => {
     if (location.pathname === '/') {

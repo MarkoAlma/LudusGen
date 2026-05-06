@@ -209,7 +209,7 @@ export default function StudioLayout({
         <AnimatePresence>
           {activeOverlay && hasVisibleOverlayPanel && (
             <motion.div
-              className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm"
+              className="studio-overlay-backdrop fixed inset-0 z-30 bg-black/60 backdrop-blur-sm"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -228,7 +228,7 @@ export default function StudioLayout({
           <AnimatePresence>
             {(effL1 || effL2) && (
               <motion.div
-                className="fixed top-0 left-0 bottom-0 z-35 flex overflow-hidden border-r border-white/5 bg-[#0a0a14]"
+                className="studio-overlay-panel fixed top-0 left-0 bottom-0 z-35 flex overflow-hidden border-r border-white/5 bg-[#0a0a14]"
                 style={{ width: smoothL }}
                 initial={{ x: '-100%' }}
                 animate={{ x: 0 }}
@@ -259,7 +259,7 @@ export default function StudioLayout({
           <AnimatePresence>
             {mobileL1Open && (
               <motion.div
-                className="fixed top-0 left-0 bottom-0 z-35 bg-[#0a0a14]"
+                className="studio-overlay-panel fixed top-0 left-0 bottom-0 z-35 bg-[#0a0a14]"
                 style={{ width: getL1Width() }}
                 initial={{ x: '-100%' }}
                 animate={{ x: 0 }}
@@ -278,7 +278,7 @@ export default function StudioLayout({
           <AnimatePresence>
             {mobileL2Open && (
               <motion.div
-                className="fixed top-0 bottom-0 z-35 bg-[#0a0a14]"
+                className="studio-overlay-panel fixed top-0 bottom-0 z-35 bg-[#0a0a14]"
                 style={{
                   width: getL2Width(),
                   left: mobileL1Open ? effectiveL1Width : 0,
@@ -300,7 +300,7 @@ export default function StudioLayout({
           <AnimatePresence>
             {mobileROpen && (
               <motion.div
-                className="fixed top-0 right-0 bottom-0 z-35 bg-[#0a0a14]"
+                className="studio-overlay-panel fixed top-0 right-0 bottom-0 z-35 bg-[#0a0a14]"
                 style={{ width: getRWidth() }}
                 initial={{ x: '100%' }}
                 animate={{ x: 0 }}

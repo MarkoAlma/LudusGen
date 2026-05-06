@@ -149,7 +149,8 @@ import toast from "react-hot-toast";
 
 /* ─── constants ─────────────────────────────────────────────────────── */
 const PAGE_SIZE = 10;
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { API_BASE as BASE_URL } from "../../config.js";
+
 const POLL_MS = 2500;
 const POLL_MAX = 500;
 const MODEL_PROXY_TERMINAL_STATUSES = new Set([401, 403, 404, 410]);

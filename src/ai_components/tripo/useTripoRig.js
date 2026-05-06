@@ -7,7 +7,8 @@ import { db } from "../../firebase/firebaseApp";
 import { getCachedThumbnail } from "../trellis/Glbthumbnail";
 import { persistGen, markHistorySaved } from "./useGenerationPersist";
 
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { API_BASE as BASE_URL } from "../../config.js";
+
 
 /**
  * @param {{

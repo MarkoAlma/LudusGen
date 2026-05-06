@@ -18,7 +18,7 @@ export default function AppLayout({ children, hideNav = false, hideFooter = fals
       {!hideNav && <Navbar />}
       <main className={`relative z-10 ${
         isChat 
-          ? 'h-screen flex flex-col overflow-hidden' 
+          ? 'ludus-chat-shell flex flex-col overflow-hidden' 
           : `min-h-screen ${isHome || isMarketplace ? '' : 'pt-20 md:pt-24'}`
       }`}>
         {isChat ? (

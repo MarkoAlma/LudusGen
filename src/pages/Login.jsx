@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
 import {
   Mail,
   Lock,
@@ -17,7 +18,7 @@ import { IoCheckmarkDoneOutline } from "react-icons/io5";
 import { FaCheck } from "react-icons/fa";
 import { useEffect, useRef } from "react";
 import axios from "axios";
-import { API_BASE } from "../api/client";
+import { API_BASE, ENDPOINTS } from "../api/client";
 import TwoFactorLogin from "../components/TwoFactorLogin";
 import AuthShell from '../components/auth/AuthShell';
 import AuthTabs from '../components/auth/AuthTabs';
@@ -57,6 +58,23 @@ const authFormVariants = {
     transition: { duration: 0.18, ease: [0.4, 0, 1, 1] },
   }),
 };
+
+const FORGOT_PASSWORD_TIMEOUT_MS = 20000;
+
+function getForgotPasswordErrorMessage(error) {
+  if (error?.code === 'ECONNABORTED' || /timeout/i.test(error?.message || '')) {
+    return 'The reset request timed out. Please try again in a moment.';
+  }
+
+  if (error?.response?.data?.error) return error.response.data.error;
+  if (error?.response?.data?.message) return error.response.data.message;
+
+  if (!error?.response) {
+    return 'Could not reach the authentication server. Please try again.';
+  }
+
+  return error.message || 'Password reset request failed.';
+}
 
 export default function Login({ isOpen, onClose }) {
   const [mode, setMode] = useState('login'); // 'login', 'signup', 'forgot'
@@ -255,15 +273,18 @@ export default function Login({ isOpen, onClose }) {
 
     if (mode === 'forgot') {
       try {
-        console.log("FORGOT HANDLER START");
-        await axios.post(`${API_BASE}/api/forgot-password`, {
-          email: formData.email
-        });
+        setMsg({ incorrectResetPwEmail: null });
+        setEmailSent(false);
 
-        console.log("Alma1222");
+        await axios.post(
+          `${API_BASE}${ENDPOINTS.FORGOT_PASSWORD}`,
+          { email: formData.email.trim().toLowerCase() },
+          { timeout: FORGOT_PASSWORD_TIMEOUT_MS },
+        );
+
         setEmailSent(true);
       } catch (error) {
-        setMsg({ incorrectResetPwEmail: error.response?.data?.error || error.message });
+        setMsg({ incorrectResetPwEmail: getForgotPasswordErrorMessage(error) });
       } finally {
         setLoading(false);
       }
@@ -447,7 +468,7 @@ export default function Login({ isOpen, onClose }) {
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                           placeholder="hello@example.com"
-                          error={(!isEmailValid && formData.email !== '') || (msg?.incorrectSignUp && msg.incorrectSignUp.includes('email')) ? 'Invalid email address' : null}
+                          error={msg?.incorrectResetPwEmail || ((!isEmailValid && formData.email !== '') ? 'Invalid email address' : null)}
                         />
                         <Button type="submit" variant="primary" size="lg" disabled={!isFormValid || loading} loading={loading} style={{ width: '100%', marginTop: '8px' }}>
                           Send Reset Link
@@ -569,7 +590,7 @@ export default function Login({ isOpen, onClose }) {
                   
                   {!isLogin && (
                     <p style={{ textAlign: 'center', fontSize: '12px', color: '#9CA3AF', marginTop: '16px' }}>
-                      By registering, you agree to our <a href="#" style={{ color: '#3B82F6', textDecoration: 'none' }}>Terms</a> and <a href="#" style={{ color: '#3B82F6', textDecoration: 'none' }}>Privacy Policy</a>.
+                      By registering, you agree to our <Link to="/legal/terms" onClick={onClose} style={{ color: '#3B82F6', textDecoration: 'none' }}>Terms</Link> and <Link to="/legal/privacy" onClick={onClose} style={{ color: '#3B82F6', textDecoration: 'none' }}>Privacy Policy</Link>.
                     </p>
                   )}
                 </>

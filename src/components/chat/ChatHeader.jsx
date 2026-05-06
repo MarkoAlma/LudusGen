@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Menu, Settings2, Sparkles, History, Wifi, ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ALL_MODELS } from '../../ai_components/models';
+import { API_BASE } from '../../config.js';
+
 
 const CONTENT_MAX_W = 'max-w-3xl';
 const HISTORY_SIDEBAR_W = 288;
@@ -17,7 +19,9 @@ export default function ChatHeader({ selectedModel, setSidebarOpen, setHistorySi
 
   useEffect(() => {
     let isMounted = true;
-    const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
+    // API_BASE is now imported at top level or not needed here for ping
+
+
 
     const measurePing = async () => {
       try {

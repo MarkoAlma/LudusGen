@@ -22,7 +22,7 @@ const PACKAGES = [
     id: "starter",
     name: "Starter",
     amount: 100,
-    price: "Ingyenes",
+    price: "Free",
     priceNum: 0,
     icon: Sparkles,
     color: "from-slate-600 to-slate-500",
@@ -51,7 +51,7 @@ const PACKAGES = [
     icon: Rocket,
     color: "from-violet-700 to-pink-600",
     glowColor: "rgba(139,92,246,0.6)",
-    badge: "Ajánlott",
+    badge: "Recommended",
     perCredit: "$0.0100",
   },
   {
@@ -63,7 +63,7 @@ const PACKAGES = [
     icon: Crown,
     color: "from-amber-600 to-orange-500",
     glowColor: "rgba(245,158,11,0.5)",
-    badge: "Legjobb ár",
+    badge: "Best Value",
     perCredit: "$0.0080",
   },
 ];
@@ -90,7 +90,7 @@ function AnimatedNumber({ value }) {
     requestAnimationFrame(tick);
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <span>{displayed.toLocaleString("hu-HU")}</span>;
+  return <span>{displayed.toLocaleString("en-US")}</span>;
 }
 
 // ─── Fő komponens ─────────────────────────────────────────────
@@ -131,7 +131,7 @@ export default function CreditTopup({ isOpen, onClose }) {
       }
     } catch (err) {
       console.error("get-credits error:", err);
-      setError("Nem sikerült betölteni az egyenleget: " + (err.response?.data?.message || err.message));
+      setError("Failed to load balance: " + (err.response?.data?.message || err.message));
     }
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -190,14 +190,14 @@ export default function CreditTopup({ isOpen, onClose }) {
           updateUser({ credits: res.data.credits, hasClaimedFreeCredits: true });
         }
         setTransactions([]);
-        // 2.5s után reset
+        // 2.5s after reset
         setTimeout(() => {
           setSuccessPkg(null);
           setSelectedPkg(null);
         }, 2500);
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Hiba történt a feltöltés során");
+      setError(err.response?.data?.message || "An error occurred during top-up");
     } finally {
       setLoading(false);
     }
@@ -220,6 +220,7 @@ export default function CreditTopup({ isOpen, onClose }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        className="credit-modal-container"
         style={{
           width: "100%",
           maxWidth: "560px",
@@ -275,11 +276,11 @@ export default function CreditTopup({ isOpen, onClose }) {
                   letterSpacing: "-0.5px",
                 }}
               >
-                Kredit Feltöltés
+                Credit Top-up
               </h2>
             </div>
             <p style={{ color: "#9ca3af", fontSize: 14, margin: 0 }}>
-              Válassz egy csomagot a kredit egyenleged bővítéséhez
+              Choose a package to increase your credit balance
             </p>
           </div>
 
@@ -349,7 +350,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                   letterSpacing: "0.08em",
                 }}
               >
-                Jelenlegi egyenleg
+                Current balance
               </p>
               <div
                 style={{
@@ -376,7 +377,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                     color: "#a78bfa",
                   }}
                 >
-                  kredit
+                  credits
                 </span>
               </div>
             </div>
@@ -424,7 +425,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                     margin: 0,
                   }}
                 >
-                  Sikeres feltöltés!
+                  Top-up successful!
                 </p>
                 <p
                   style={{
@@ -433,7 +434,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                     margin: 0,
                   }}
                 >
-                  +{successPkg.amount.toLocaleString("hu-HU")} kredit hozzáadva
+                  +{successPkg.amount.toLocaleString("en-US")} credits added
                 </p>
               </div>
             </div>
@@ -470,7 +471,7 @@ export default function CreditTopup({ isOpen, onClose }) {
               marginBottom: 14,
             }}
           >
-            Válassz csomagot
+            Select a package
           </p>
 
           <div
@@ -550,7 +551,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                         textTransform: "uppercase",
                       }}
                     >
-                      Már igénybe vetted
+                      Already claimed
                     </div>
                   )}
 
@@ -617,7 +618,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                       lineHeight: 1,
                     }}
                   >
-                    {pkg.amount.toLocaleString("hu-HU")}
+                    {pkg.amount.toLocaleString("en-US")}
                     <span
                       style={{
                         fontSize: 12,
@@ -626,21 +627,20 @@ export default function CreditTopup({ isOpen, onClose }) {
                         marginLeft: 4,
                       }}
                     >
-                      kr
+                      cr
                     </span>
                   </p>
 
                   {/* Price */}
                   <p
                     style={{
-                      color:
-                        pkg.price === "Ingyenes" ? "#34d399" : "#9ca3af",
+                      color: pkg.price === "Free" ? "#34d399" : "#9ca3af",
                       fontSize: 13,
-                      fontWeight: pkg.price === "Ingyenes" ? 700 : 500,
+                      fontWeight: pkg.price === "Free" ? 700 : 500,
                       margin: 0,
                     }}
                   >
-                    {pkg.price}
+                    {pkg.price === "Free" ? "Free" : pkg.price}
                   </p>
 
                   {/* Selected checkmark */}
@@ -738,19 +738,18 @@ export default function CreditTopup({ isOpen, onClose }) {
                     animation: "spin 0.8s linear infinite",
                   }}
                 />
-                <span>Feltöltés folyamatban...</span>
+                <span>Processing...</span>
               </>
             ) : selectedPkgData ? (
               <>
                 <Zap size={18} />
                 <span>
-                  {selectedPkgData.amount.toLocaleString("hu-HU")} kredit
-                  hozzáadása –{" "}
+                  Add {selectedPkgData.amount.toLocaleString("en-US")} credits –{" "}
                   <span style={{ opacity: 0.8 }}>{selectedPkgData.price}</span>
                 </span>
               </>
             ) : (
-              <span>Válassz egy csomagot</span>
+              <span>Select a package</span>
             )}
           </button>
         </div>
@@ -785,7 +784,7 @@ export default function CreditTopup({ isOpen, onClose }) {
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Clock size={16} />
-              <span>Tranzakció előzmények</span>
+              <span>Transaction History</span>
             </div>
             {fetchingHistory ? (
               <div
@@ -826,7 +825,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                     fontSize: 14,
                   }}
                 >
-                  Nincs tranzakció előzmény
+                  No transaction history
                 </div>
               ) : (
                 transactions.map((tx, i) => (
@@ -868,7 +867,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                             margin: 0,
                           }}
                         >
-                          {tx.packageName} csomag
+                          {tx.packageName} package
                         </p>
                         <p
                           style={{
@@ -879,7 +878,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                         >
                           {tx.createdAt
                             ? new Date(tx.createdAt).toLocaleDateString(
-                                "hu-HU",
+                                "en-US",
                                 {
                                   year: "numeric",
                                   month: "short",
@@ -901,7 +900,7 @@ export default function CreditTopup({ isOpen, onClose }) {
                           margin: 0,
                         }}
                       >
-                        +{tx.amount?.toLocaleString("hu-HU")}
+                        +{tx.amount?.toLocaleString("en-US")}
                       </p>
                       <p
                         style={{
@@ -929,6 +928,29 @@ export default function CreditTopup({ isOpen, onClose }) {
         }
         @keyframes spin {
           to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 480px) {
+          .credit-modal-container {
+            padding-bottom: 20px !important;
+            border-radius: 20px !important;
+          }
+          .credit-modal-container > div {
+            padding-left: 20px !important;
+            padding-right: 20px !important;
+          }
+          .credit-modal-container h2 {
+            font-size: 20px !important;
+          }
+          .credit-modal-container span[style*="font-size: 40"] {
+            font-size: 32px !important;
+          }
+          .credit-modal-container button[style*="padding: 18px 16px"] {
+            padding: 12px 10px !important;
+          }
+          .credit-modal-container p[style*="font-size: 20"] {
+            font-size: 16px !important;
+          }
         }
       `}</style>
     </div>

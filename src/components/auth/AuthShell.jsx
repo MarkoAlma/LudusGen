@@ -7,7 +7,7 @@ export default function AuthShell({ children, isOpen, onClose }) {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-4 overflow-y-auto overflow-x-hidden">
         {/* Cinematic Animated Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -26,19 +26,21 @@ export default function AuthShell({ children, isOpen, onClose }) {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 20 }}
           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-          className="relative z-10 my-3 sm:my-4 w-full max-w-[1000px] min-h-[650px] flex rounded-3xl overflow-hidden glass-panel border border-white/10 shadow-[0_0_80px_rgba(138,43,226,0.15)] bg-[#03000a]/80"
+          className="relative z-10 my-3 sm:my-4 w-full max-w-[1000px] md:min-h-[650px] flex flex-col rounded-3xl glass-panel border border-white/10 shadow-[0_0_80px_rgba(138,43,226,0.15)] bg-[#03000a]/80"
           onClick={(e) => e.stopPropagation()}
         >
+          {/* Close Button - Integrated into the modal with proper spacing */}
           <button 
             type="button" 
             onClick={onClose} 
-            className="absolute top-6 right-6 z-50 p-2 rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white transition-all pointer-events-auto"
+            className="absolute top-4 right-4 md:top-6 md:right-6 z-[60] p-2 rounded-full hover:bg-white/10 text-gray-500 hover:text-white transition-all pointer-events-auto"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
 
-          {/* Left Side Branding */}
-          <div className="hidden md:flex flex-1 relative flex-col bg-black/40 overflow-hidden border-r border-white/5">
+          <div className="flex flex-1 overflow-hidden rounded-3xl">
+            {/* Left Side Branding */}
+            <div className="hidden md:flex flex-1 relative flex-col bg-black/40 overflow-hidden border-r border-white/5">
              {/* Neon Geometric Overlay */}
              <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-transparent to-blue-600/10 opacity-60" />
              <div className="absolute top-0 right-0 w-full h-full bg-[radial-gradient(circle_at_top_right,rgba(138,43,226,0.15),transparent_50%)]" />
@@ -69,14 +71,15 @@ export default function AuthShell({ children, isOpen, onClose }) {
           </div>
 
           {/* Right Side Form Wrapper */}
-          <div className="flex-1 min-w-0 p-5 sm:p-7 md:p-10 flex flex-col relative">
+          <div className="flex-1 min-w-0 pt-14 pb-5 px-5 sm:pt-16 sm:pb-7 sm:px-7 md:p-10 flex flex-col relative">
             <div className="absolute inset-0 bg-gradient-to-b from-white/[0.02] to-transparent pointer-events-none" />
             <div className="relative z-10 w-full max-w-[400px] mx-auto my-auto py-2">
               {children}
             </div>
           </div>
-        </motion.div>
-      </div>
-    </AnimatePresence>
+        </div>
+      </motion.div>
+    </div>
+  </AnimatePresence>
   );
 }
