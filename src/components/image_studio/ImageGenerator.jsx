@@ -15,6 +15,9 @@ import { ALL_MODELS } from '../../ai_components/models';
 import { useStudioPanels } from '../../context/StudioPanelContext';
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
+const IMAGE_STUDIO_GENERATION_DISABLED = true;
+const IMAGE_STUDIO_SUBSCRIPTION_REQUIRED = "IMAGE_STUDIO_SUBSCRIPTION_REQUIRED";
+const IMAGE_STUDIO_DISABLED_MESSAGE = "Service temporarily unavailable";
 const ENHANCING_PROMPT_EDIT = `
 You are a prompt rewriter specialized for Qwen-Image-Edit running on ModelScope / DashScope.
 Qwen-Image-Edit is an IMAGE EDITING model — not a generation model.
@@ -654,6 +657,10 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
   }, [isModelScopeEdit]);
 
   const handleGenerate = async () => {
+    if (IMAGE_STUDIO_GENERATION_DISABLED) {
+      setError(IMAGE_STUDIO_DISABLED_MESSAGE);
+      return;
+    }
     if (!prompt.trim() || isGenerating || isEnhancerBusy) return;
     if (selectedModel.needsInputImage && inputImages.length === 0) {
       setError("Upload at least one image to edit for this model.");
@@ -988,6 +995,9 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
                 promptExtend={promptExtend} setPromptExtend={setPromptExtend}
                 inputImages={inputImages} setInputImages={setInputImages}
                 isGenerating={isGenerating}
+                generationDisabled={IMAGE_STUDIO_GENERATION_DISABLED}
+                generationDisabledMessage={IMAGE_STUDIO_DISABLED_MESSAGE}
+                generationDisabledCode={IMAGE_STUDIO_SUBSCRIPTION_REQUIRED}
                 onGenerate={handleGenerate}
                 fluxSizeIdx={fluxSizeIdx}
                 setFluxSizeIdx={setFluxSizeIdx}

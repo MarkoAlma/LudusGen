@@ -14,6 +14,7 @@ import {
   updateRigOverlay,
   setSceneBg, setGridColor, loadGLB, disposeModel,
   focusOnHit, applyExponentialZoom,
+  frameModelInView,
   modelHasTextures, modelHasUvOverlapSuspicion,
 } from './threeHelpers';
 
@@ -891,6 +892,7 @@ const ThreeViewer = memo(forwardRef(({
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
           renderer.setSize(w, h);
+          frameModelInView(S.current, { immediate: false, expandOnly: true });
           markDirty();
         }, 100);
       });

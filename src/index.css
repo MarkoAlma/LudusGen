@@ -23,6 +23,21 @@
 @layer base {
   body {
     @apply bg-bg-base text-text-main font-body leading-relaxed antialiased selection:bg-primary/30 selection:text-white max-w-[100vw] overflow-x-hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    caret-color: transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  textarea,
+  select,
+  [contenteditable="true"],
+  [data-text-selectable="true"],
+  .select-text {
+    -webkit-user-select: text;
+    user-select: text;
+    caret-color: auto;
   }
 
   h1,
@@ -34,11 +49,38 @@
     @apply font-heading tracking-tight;
   }
 
-  button,
+  button:not(:disabled),
   .cursor-pointer,
   [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  summary,
+  label,
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"],
+  input[type="file"],
   a {
-    @apply cursor-pointer;
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"],
+  .cursor-not-allowed {
+    cursor: not-allowed;
+  }
+
+  img,
+  picture,
+  svg,
+  canvas,
+  video,
+  button,
+  a,
+  [role="button"],
+  [role="tab"] {
+    -webkit-user-drag: none;
+    user-drag: none;
   }
 }
 

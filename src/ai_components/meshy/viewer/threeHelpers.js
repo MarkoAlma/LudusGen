@@ -212,6 +212,53 @@ export function syncCamera(camera, c) {
   camera.lookAt(c.panX, c.panY, pz);
 }
 
+export function getCameraFitRadius(THREE, camera, bounds, padding = 1.28) {
+  if (!THREE || !camera || !bounds || bounds.isEmpty()) return 7;
+  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+  if (!Number.isFinite(sphere.radius) || sphere.radius <= 0) return 7;
+
+  const verticalFov = THREE.MathUtils.degToRad(camera.fov || 45);
+  const aspect = Math.max(0.1, camera.aspect || 1);
+  const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * aspect);
+  const limitingFov = Math.max(0.1, Math.min(verticalFov, horizontalFov));
+  const narrowBonus = aspect < 0.85 ? 1.12 : 1;
+  const radius = (sphere.radius / Math.sin(limitingFov / 2)) * padding * narrowBonus;
+
+  return Math.max(4.5, Math.min(18, radius));
+}
+
+export function frameModelInView(s, { immediate = true, padding = 1.28, expandOnly = false } = {}) {
+  if (!s?.THREE || !s?.camera || !s?.model || !s?.cam || !s?.camTarget) return false;
+  const bounds = new s.THREE.Box3().setFromObject(s.model);
+  if (bounds.isEmpty()) return false;
+
+  const center = bounds.getCenter(new s.THREE.Vector3());
+  const radius = getCameraFitRadius(s.THREE, s.camera, bounds, padding);
+  const nextRadius = expandOnly ? Math.max(s.camTarget.radius || radius, radius) : radius;
+
+  s.camTarget.radius = nextRadius;
+  s.camTarget.panX = center.x;
+  s.camTarget.panY = center.y;
+  s.camTarget.panZ = center.z;
+  if (immediate) {
+    s.cam.radius = nextRadius;
+    s.cam.panX = center.x;
+    s.cam.panY = center.y;
+    s.cam.panZ = center.z;
+    syncCamera(s.camera, s.cam);
+  }
+  s._defaultCam = {
+    theta: s.cam.theta,
+    phi: s.cam.phi,
+    radius: nextRadius,
+    panX: center.x,
+    panY: center.y,
+    panZ: center.z,
+  };
+  s.markDirty?.();
+  return true;
+}
+
 export function createSunLight(THREE, scene) {
   const sun = new THREE.DirectionalLight(0xffffff, 0.5);
   sun.castShadow = true;
@@ -877,11 +924,7 @@ export function loadGLB(s, url, currentViewMode, autoSpin = false, wireframeOver
     nextOrigMaterials.forEach((mat, uuid) => s.origMaterials.set(uuid, mat));
     scene.add(model);
     s.model = model;
-    s.cam.radius = 7;
-    s.cam.panX = 0; s.cam.panY = 0; s.cam.panZ = 0;
-    if (s.camTarget) { s.camTarget.radius = 7; s.camTarget.panX = 0; s.camTarget.panY = 0; s.camTarget.panZ = 0; }
-    s._defaultCam = { theta: s.cam.theta, phi: s.cam.phi, radius: 7, panX: 0, panY: 0, panZ: 0 };
-    syncCamera(s.camera, s.cam);
+    frameModelInView(s, { immediate: true });
 
     // ── ANIMATION PLAYBACK ──────────────────────────────────────────────
     // GLTF/FBX models from Tripo's animate_retarget contain animation clips.

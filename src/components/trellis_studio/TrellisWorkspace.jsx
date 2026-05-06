@@ -92,37 +92,43 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
     <div className="relative h-full flex flex-col bg-[#0a0a0f] overflow-hidden">
 
       {/* ── TOP HUD ── */}
-      <div className="h-auto min-h-14 flex items-center justify-between border-b border-white/5 bg-[#0a0a0f]/80 backdrop-blur-2xl z-40 relative px-2 sm:px-6 overflow-x-auto overflow-y-hidden gap-2">
-        <div className="flex min-w-max flex-shrink-0 items-center gap-1 sm:gap-2 py-2">
+      <div
+        data-trellis-top-hud
+        className="h-auto min-h-14 flex items-center justify-between border-b border-white/5 bg-[#0a0a0f]/80 backdrop-blur-2xl z-40 relative px-2 sm:px-6 overflow-x-auto overflow-y-hidden gap-2 max-[380px]:overflow-visible max-[380px]:flex-col max-[380px]:items-stretch max-[380px]:justify-start max-[380px]:px-2 max-[380px]:py-2"
+      >
+        <div className="flex min-w-max flex-shrink-0 items-center gap-1 sm:gap-2 py-2 max-[380px]:min-w-0 max-[380px]:w-full max-[380px]:flex-col max-[380px]:items-stretch max-[380px]:gap-2 max-[380px]:py-0">
           <span className="hidden sm:inline text-[10px] font-black text-white/20 uppercase tracking-[0.2em] mr-2 lg:mr-4 italic">View Orbit</span>
-          {VIEW_MODES.map(v => (
-            <Tooltip key={v.id} text={v.tip} side="bottom">
-              <button
-                onClick={() => setViewMode(v.id)}
-                className={`px-2 sm:px-4 py-1.5 rounded-xl text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all duration-300 whitespace-nowrap ${viewMode === v.id ? 'bg-primary/20 text-white shadow-[0_0_20px_rgba(139,92,246,0.3)] border border-primary/30' : 'text-zinc-600 hover:text-zinc-400'
-                  }`}
-              >
-                {v.label}
-              </button>
-            </Tooltip>
-          ))}
-          <div className="w-px h-5 bg-white/5 mx-2" />
+          <div className="flex items-center gap-1 sm:gap-2 max-[380px]:grid max-[380px]:grid-cols-2 max-[380px]:gap-2">
+            {VIEW_MODES.map(v => (
+              <Tooltip key={v.id} text={v.tip} side="bottom">
+                <button
+                  onClick={() => setViewMode(v.id)}
+                  className={`px-2 sm:px-4 py-1.5 rounded-xl text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all duration-300 whitespace-nowrap max-[380px]:w-full max-[380px]:min-w-0 max-[380px]:text-center ${viewMode === v.id ? 'bg-primary/20 text-white shadow-[0_0_20px_rgba(139,92,246,0.3)] border border-primary/30' : 'text-zinc-600 hover:text-zinc-400'
+                    }`}
+                >
+                  {v.label}
+                </button>
+              </Tooltip>
+            ))}
+          </div>
           {modelUrl && (
-            <WireframeControl
-              active={wireOv}
-              onToggle={() => setWireOv(!wireOv)}
-              opacity={wireOp}
-              onOpacityChange={setWireOp}
-              color={wireHex}
-              onColorChange={setWireHex}
-              accentColor={color}
-            />
+            <div className="flex justify-center max-[380px]:pt-0.5">
+              <WireframeControl
+                active={wireOv}
+                onToggle={() => setWireOv(!wireOv)}
+                opacity={wireOp}
+                onOpacityChange={setWireOp}
+                color={wireHex}
+                onColorChange={setWireHex}
+                accentColor={color}
+              />
+            </div>
           )}
         </div>
 
-        <div className="flex min-w-max flex-shrink-0 items-center gap-2 sm:gap-4 py-2">
+        <div className="flex min-w-max flex-shrink-0 items-center gap-2 sm:gap-4 py-2 max-[380px]:min-w-0 max-[380px]:w-full max-[380px]:justify-center max-[380px]:border-t max-[380px]:border-white/5 max-[380px]:pt-2 max-[380px]:pb-0">
           <BgColorPicker value={bgColor} onChange={setBgColor} />
-          <div className="w-px h-5 bg-white/5" />
+          <div className="w-px h-5 bg-white/5 max-[380px]:hidden" />
           <LightingControls
             viewMode={viewMode}
             lightMode={lightMode} setLightMode={setLightMode}
@@ -136,7 +142,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
             gridColor2={gc2} setGridColor2={setGc2}
             color={color}
           />
-          <div className="w-px h-5 bg-white/5" />
+          <div className="w-px h-5 bg-white/5 max-[380px]:hidden" />
           <IconBtn
             icon={<Grid3x3 className="w-4 h-4" />}
             tip="Toggle Grid"

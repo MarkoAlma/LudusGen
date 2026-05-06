@@ -7,8 +7,18 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(resolve(__dirname, "../TrellisWorkspace.jsx"), "utf8");
 
 assert(
-  source.includes("min-h-14") && source.includes("overflow-x-auto"),
-  "Trellis top HUD should be horizontally scroll-safe instead of overflowing at 320px",
+  source.includes("data-trellis-top-hud") &&
+    source.includes("max-[380px]:flex-col") &&
+    source.includes("max-[380px]:items-stretch") &&
+    source.includes("max-[380px]:w-full") &&
+    source.includes("max-[380px]:overflow-visible"),
+  "Trellis top HUD should switch into a stacked compact layout instead of collapsing into a single crowded row at 320px",
+);
+
+assert(
+  source.includes("max-[380px]:grid-cols-2") &&
+    source.includes("max-[380px]:text-center"),
+  "Trellis compact top HUD should present the view-mode pills as a tidy two-column grid on very narrow screens",
 );
 
 assert(

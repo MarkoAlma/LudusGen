@@ -133,11 +133,17 @@ import { MyUserContext } from "../../context/MyUserProvider";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useStudioPanels } from "../../context/StudioPanelContext";
 import { useJobs } from "../../context/JobsContext";
+import ServiceUnavailableNotice, {
+  API_NO_BALANCE_MESSAGE,
+  SERVICE_TEMPORARILY_UNAVAILABLE_MESSAGE,
+} from "../../components/shared/ServiceUnavailableNotice";
 import toast from "react-hot-toast";
 
 /* ─── constants ─────────────────────────────────────────────────────── */
 const PAGE_SIZE = 10;
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+const TRIPO_BALANCE_ENDPOINT = "/api/tripo/balance";
+const TRIPO_API_NO_BALANCE_CODE = "TRIPO_API_NO_BALANCE";
 const ThreeViewer = lazy(() => import("../meshy/viewer/ThreeViewer"));
 const Shared3DHistory = lazy(() => import("../../components/shared/Shared3DHistory"));
 const DownloadModal = lazy(() => import("../trellis/DownloadModal"));
@@ -1685,6 +1691,7 @@ const CSS = `
   @media (max-width: 640px) {
     .tp-mobile-top-hud {
       min-height:52px !important;
+      height:52px !important;
       justify-content:flex-start !important;
       gap:8px !important;
       padding-left:8px !important;
@@ -1700,9 +1707,28 @@ const CSS = `
     }
     .tp-compact-bottom-hud {
       min-height:56px !important;
+      height:56px !important;
       justify-content:flex-start !important;
       padding-left:8px !important;
       padding-right:8px !important;
+    }
+    .tp-viewport {
+      min-height:clamp(260px, calc(100dvh - 108px), 100%) !important;
+    }
+    .tp-side-shell {
+      width:100% !important;
+      max-width:100vw !important;
+    }
+    .tp-panel-head {
+      margin:10px 10px 0 !important;
+      padding:12px 12px 10px !important;
+      border-radius:18px !important;
+    }
+    .tp-panel-scroll {
+      padding:10px !important;
+    }
+    .tp-action-dock {
+      padding:8px 10px max(10px, env(safe-area-inset-bottom, 0px)) !important;
     }
     .tp-generation-dock {
       padding:8px !important;
@@ -1728,6 +1754,101 @@ const CSS = `
       border-radius:16px !important;
       font-size:11px !important;
       letter-spacing:0.10em !important;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .tp-mobile-top-hud {
+      min-height:0 !important;
+      height:auto !important;
+      align-items:stretch !important;
+      justify-content:flex-start !important;
+      flex-direction:column !important;
+      gap:8px !important;
+      padding:8px 8px 10px !important;
+      overflow:visible !important;
+    }
+    .tp-mobile-top-hud > div {
+      width:100% !important;
+      min-width:0 !important;
+    }
+    .tp-mobile-top-hud-views,
+    .tp-mobile-top-hud-actions {
+      justify-content:center !important;
+    }
+    .tp-mobile-top-hud-views {
+      flex-direction:column !important;
+      align-items:stretch !important;
+      row-gap:6px !important;
+    }
+    .tp-mobile-top-hud-actions {
+      padding-top:8px;
+      border-top:1px solid rgba(255,255,255,0.06);
+    }
+    .tp-mobile-view-grid {
+      display:grid !important;
+      grid-template-columns:repeat(2, minmax(0, 1fr));
+      gap:8px;
+      width:100%;
+    }
+    .tp-mobile-view-grid > * {
+      min-width:0 !important;
+    }
+    .tp-mobile-view-grid button {
+      width:100%;
+      justify-content:center;
+      text-align:center;
+    }
+    .tp-mobile-view-toggles {
+      display:flex;
+      justify-content:center;
+      flex-wrap:wrap;
+      gap:8px;
+      width:100%;
+    }
+    .tp-mobile-top-hud .tp-mobile-divider {
+      display:none !important;
+    }
+    .tp-mobile-top-hud button {
+      min-height:36px !important;
+    }
+  }
+
+  @media (max-width: 640px) and (max-height: 460px) {
+    .tp-mode-rail {
+      width:56px !important;
+      flex-basis:56px !important;
+      gap:6px !important;
+      padding:6px 6px !important;
+      overflow-y:auto !important;
+      overscroll-behavior:contain;
+      scrollbar-width:none;
+    }
+    .tp-mode-rail::-webkit-scrollbar { display:none; }
+    .tp-rail-brand { display:none !important; }
+    .tp-rail-list { gap:4px !important; }
+    .tp-rail-btn {
+      width:44px !important;
+      min-height:44px !important;
+      border-radius:14px !important;
+    }
+    .tp-panel-head {
+      margin:8px 8px 0 !important;
+      padding:10px !important;
+    }
+    .tp-panel-desc,
+    .tp-mode-kicker {
+      display:none !important;
+    }
+    .tp-panel-title {
+      font-size:10px !important;
+      letter-spacing:0.10em !important;
+    }
+    .tp-panel-scroll {
+      padding:8px !important;
+    }
+    .tp-action-dock {
+      padding:6px 8px 8px !important;
     }
   }
 
@@ -2494,8 +2615,64 @@ export default function TripoPanel({
   const [progress, setProgress] = useState(0);
   const [errorMsg, setErrorMsg] = useState("");
   const [errorNotices, setErrorNotices] = useState([]);
+  const [tripoAvailability, setTripoAvailability] = useState({
+    loading: true,
+    available: false,
+    message: SERVICE_TEMPORARILY_UNAVAILABLE_MESSAGE,
+    code: "TRIPO_API_UNAVAILABLE",
+  });
   const [modelUrl, setModelUrl] = useState(null);
   const [statusMsg, setStatusMsg] = useState("");
+
+  const refreshTripoAvailability = useCallback(async () => {
+    if (!getIdToken) {
+      setTripoAvailability({
+        loading: false,
+        available: false,
+        message: SERVICE_TEMPORARILY_UNAVAILABLE_MESSAGE,
+        code: "TRIPO_API_UNAVAILABLE",
+      });
+      return;
+    }
+
+    try {
+      const token = await getIdToken();
+      const res = await fetch(`${BASE_URL}${TRIPO_BALANCE_ENDPOINT}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      const fallbackAvailable = Number(data.balance ?? 0) > 0;
+      const available = res.ok && (
+        typeof data.available === "boolean" ? data.available : fallbackAvailable
+      );
+      const noBalance = data.code === TRIPO_API_NO_BALANCE_CODE || Number(data.balance ?? 0) <= 0;
+
+      setTripoAvailability({
+        loading: false,
+        available,
+        message: available
+          ? ""
+          : (data.message || (noBalance ? API_NO_BALANCE_MESSAGE : SERVICE_TEMPORARILY_UNAVAILABLE_MESSAGE)),
+        code: data.code || (noBalance ? TRIPO_API_NO_BALANCE_CODE : "TRIPO_API_UNAVAILABLE"),
+        balance: data.balance,
+        frozen: data.frozen,
+      });
+    } catch (err) {
+      console.warn("Tripo balance check failed:", err);
+      setTripoAvailability({
+        loading: false,
+        available: false,
+        message: SERVICE_TEMPORARILY_UNAVAILABLE_MESSAGE,
+        code: "TRIPO_API_UNAVAILABLE",
+      });
+    }
+  }, [getIdToken]);
+
+  useEffect(() => {
+    refreshTripoAvailability();
+    const id = window.setInterval(refreshTripoAvailability, 60_000);
+    return () => window.clearInterval(id);
+  }, [refreshTripoAvailability]);
 
   // viewer
   const [viewMode, setViewMode] = useState("clay");
@@ -2886,8 +3063,12 @@ export default function TripoPanel({
     (!isRefineSourceVersionSupported
       ? `Refine only works with Tripo v1.4 draft models. This model is: ${refineSourceModelVersion}`
       : "");
+  const tripoServiceDisabledReason = !tripoAvailability.loading && !tripoAvailability.available
+    ? (tripoAvailability.message || SERVICE_TEMPORARILY_UNAVAILABLE_MESSAGE)
+    : "";
   const operationDisabledReason =
-    mode === "segment" && segmentActionTaskId && !isSegmentModelVersionSupported
+    tripoServiceDisabledReason ||
+    (mode === "segment" && segmentActionTaskId && !isSegmentModelVersionSupported
       ? `Segment is only available for 3D models generated with P1 or v3 AI models. This model is: ${segmentActionModelVersion}`
       : mode === "retopo" &&
           retopoActionTaskId &&
@@ -2895,7 +3076,7 @@ export default function TripoPanel({
         ? `Retopo is only available for 3D models generated with P1 or v3 AI models. This model is: ${retopoActionModelVersion}`
         : mode === "refine" && refineBlockedBySelectedSource
           ? effectiveRefineDisableReason
-          : "";
+          : "");
 
   const textureSelectedTaskId = (texId.trim() || activeTaskId || "").trim();
   const textureSelectedItem = useMemo(() => {
@@ -3194,6 +3375,7 @@ export default function TripoPanel({
   );
 
   const canGen = useMemo(() => {
+    if (!tripoAvailability.available) return false;
     if (submitLocked) return false;
     const running = [...activeTasksRef.current.values()].filter(
       (t) => t.status === "running" || t.status === "pending",
@@ -3333,6 +3515,7 @@ export default function TripoPanel({
     generationModel,
     multiviewEditPrompt,
     selectedMultiviewImageTaskId,
+    tripoAvailability.available,
   ]);
 
   const authH = useCallback(async () => {
@@ -6232,9 +6415,14 @@ export default function TripoPanel({
     setDlItem(null);
   }, [dlItem, revokeBlobUrl]);
 
-  const handleRightToggle = useCallback(() => {
-    if (!rightOpen && isMobile) {
+  const handleRightToggle = useCallback((defaultToggle, state = {}) => {
+    const opening = !(state.isOpen ?? rightOpen);
+    if (opening && isMobile) {
       setLeftSecondaryOpen(false);
+    }
+    if (typeof defaultToggle === "function") {
+      defaultToggle();
+      return;
     }
     setRightOpen((v) => !v);
   }, [rightOpen, isMobile, setLeftSecondaryOpen]);
@@ -6322,6 +6510,7 @@ export default function TripoPanel({
       leftWidth={320}
       leftSecondaryWidth={416}
       rightWidth={rightW}
+      mobilePanelControlsTop="calc(env(safe-area-inset-top, 0px) + 60px)"
       overlay={isMobile}
       leftSidebar={globalSidebar}
       leftSecondarySidebar={
@@ -7151,9 +7340,11 @@ export default function TripoPanel({
                               style={{
                                 padding: "8px 10px",
                                 borderRadius: 8,
-                                border: "1px solid rgba(239,68,68,0.24)",
-                                background: "rgba(239,68,68,0.08)",
-                                color: "#fca5a5",
+                                border: "none",
+                                background: "rgba(255,255,255,0.04)",
+                                backdropFilter: "blur(8px)",
+                                color: "rgba(254,202,202,0.95)",
+                                boxShadow: "0 0 24px rgba(239,68,68,0.12)",
                                 fontSize: 10,
                                 fontWeight: 800,
                                 lineHeight: 1.45,
@@ -7173,7 +7364,7 @@ export default function TripoPanel({
                                 style={{
                                   border: "none",
                                   background: "transparent",
-                                  color: "#fda4af",
+                                  color: "rgba(252,165,165,0.92)",
                                   cursor: "pointer",
                                   padding: 0,
                                   display: "inline-flex",
@@ -7188,6 +7379,9 @@ export default function TripoPanel({
                           ))}
                         </div>
                       )}
+                      {tripoServiceDisabledReason ? (
+                        <ServiceUnavailableNotice message={tripoServiceDisabledReason} className="mb-3" />
+                      ) : null}
                       <motion.button
                         whileTap={{ scale: 0.97 }}
                         className={`w-full h-12 rounded-xl flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-300 ${
@@ -7426,56 +7620,58 @@ function TripoWorkspaceWrapper({
         className="tp-mobile-top-hud flex items-center justify-between h-12 flex-shrink-0 border-b border-white/5 gap-2 relative z-[60] px-3 bg-[#0a0a0f]/90 backdrop-blur-xl overflow-x-auto overflow-y-hidden"
       >
         <div
-          className="flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0"
+          className="tp-mobile-top-hud-views flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0"
           style={{ flexWrap: "wrap" }}
         >
           <span className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] italic mr-1 sm:mr-2 hidden sm:inline">
             View Context
           </span>
-          {VIEW_MODES.map((v) => (
-            <Tooltip key={v.id} text={v.tip} side="bottom">
-              <button
-                onClick={() => setViewMode(v.id)}
-                className={`px-2 sm:px-3 py-1 rounded-lg text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${viewMode === v.id ? "bg-white/[0.075] text-white border border-sky-300/30 shadow-[0_0_20px_rgba(47,140,255,0.12)]" : "text-zinc-600 hover:text-zinc-400"}`}
-              >
-                {v.label}
-              </button>
-            </Tooltip>
-          ))}
-          <div className="w-px h-5 bg-white/5 mx-0.5 sm:mx-1 hidden sm:block" />
-          <IconBtn
-            icon={<Scissors className="w-4 h-4" />}
-            tip="Segment View (Glass + Poly Wire)"
-            active={segmentHighlight}
-            color={color}
-            onClick={() => setSegmentHighlight((v) => !v)}
-          />
-          <div className="w-px h-5 bg-white/5 mx-0.5 sm:mx-1 hidden sm:block" />
-          {modelUrl && (
-            <WireframeControl
-              active={wireOv}
-              onToggle={() => setWireOv((v) => !v)}
-              opacity={wireOp}
-              onOpacityChange={setWireOp}
-              color={wireC}
-              onColorChange={setWireC}
-              accentColor={color}
+          <div className="tp-mobile-view-grid flex items-center gap-1 sm:gap-1.5">
+            {VIEW_MODES.map((v) => (
+              <Tooltip key={v.id} text={v.tip} side="bottom">
+                <button
+                  onClick={() => setViewMode(v.id)}
+                  className={`px-2 sm:px-3 py-1 rounded-lg text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${viewMode === v.id ? "bg-white/[0.075] text-white border border-sky-300/30 shadow-[0_0_20px_rgba(47,140,255,0.12)]" : "text-zinc-600 hover:text-zinc-400"}`}
+                >
+                  {v.label}
+                </button>
+              </Tooltip>
+            ))}
+          </div>
+          <div className="tp-mobile-view-toggles">
+            <IconBtn
+              icon={<Scissors className="w-4 h-4" />}
+              tip="Segment View (Glass + Poly Wire)"
+              active={segmentHighlight}
+              color={color}
+              onClick={() => setSegmentHighlight((v) => !v)}
             />
-          )}
-          {modelUrl && (
-            <RigControl
-              active={showRig}
-              onToggle={() => setShowRig((v) => !v)}
-              rigged={!!riggedId}
-            />
-          )}
+            {modelUrl && (
+              <WireframeControl
+                active={wireOv}
+                onToggle={() => setWireOv((v) => !v)}
+                opacity={wireOp}
+                onOpacityChange={setWireOp}
+                color={wireC}
+                onColorChange={setWireC}
+                accentColor={color}
+              />
+            )}
+            {modelUrl && (
+              <RigControl
+                active={showRig}
+                onToggle={() => setShowRig((v) => !v)}
+                rigged={!!riggedId}
+              />
+            )}
+          </div>
         </div>
         <div
-          className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0 min-w-0"
+          className="tp-mobile-top-hud-actions flex items-center gap-1.5 sm:gap-3 flex-shrink-0 min-w-0"
           style={{ flexWrap: "wrap" }}
         >
           <BgColorPicker value={bgColor} onChange={setBgColor} />
-          <div className="w-px h-5 bg-white/5 hidden sm:block mx-0" />
+          <div className="tp-mobile-divider w-px h-5 bg-white/5 hidden sm:block mx-0" />
           <LightingControls
             viewMode={viewMode}
             lightMode={lightMode}
@@ -7498,7 +7694,7 @@ function TripoWorkspaceWrapper({
             setGridColor2={setGc2}
             color={color}
           />
-          <div className="w-px h-5 bg-white/5 hidden sm:block" />
+          <div className="tp-mobile-divider w-px h-5 bg-white/5 hidden sm:block" />
           <IconBtn
             icon={<Grid3x3 className="w-4 h-4" />}
             tip="Grid"

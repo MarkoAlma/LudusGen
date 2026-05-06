@@ -15,7 +15,11 @@ const PANEL_ICONS = {
   R: History,
 };
 
-export default function MobilePanelControls({ color = '#8b5cf6', panels = [] }) {
+export default function MobilePanelControls({
+  color = '#8b5cf6',
+  panels = [],
+  topOffset = 'calc(env(safe-area-inset-top, 0px) + 10px)',
+}) {
   const { isMobile, mobileActive, panelState, setPanelOpen } = useStudioPanels();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -55,7 +59,7 @@ export default function MobilePanelControls({ color = '#8b5cf6', panels = [] }) 
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
         className="fixed right-2 z-[70]"
-        style={{ top: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
+        style={{ top: topOffset }}
       >
         <div className="relative">
           <motion.button

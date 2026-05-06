@@ -2,6 +2,7 @@ import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Type, Sliders, Box, Zap, RotateCcw, Shuffle, Hash, AlertCircle } from 'lucide-react';
 import { STYLE_OPTIONS, TRELLIS_PRESETS } from '../../ai_components/trellis/Constants';
+import ServiceUnavailableNotice from '../shared/ServiceUnavailableNotice';
 
 /* ── Glass Card primitive ── */
 const GlassCard = ({ children, className = '', style = {} }) => (
@@ -104,12 +105,15 @@ export default function TrellisControls({
   selectedStyle, setSelectedStyle,
   params, setParams,
   onGenerate, isRunning,
+  disabledReason = '',
   enhancing, onEnhance, onDechant,
   enhanceError,
   customPreset, handleSaveCustomPreset, onDeleteCustomPreset,
 }) {
   const color = "#a78bfa";
   const colorCyan = "#67e8f9";
+  const generateDisabled = isRunning || !prompt.trim() || Boolean(disabledReason);
+  const generateReady = prompt.trim() && !disabledReason;
 
   const [justSaved, setJustSaved] = useState(false);
 
@@ -366,25 +370,29 @@ export default function TrellisControls({
 
       {/* Footer Generate */}
       <div className="p-6 relative z-20 border-t border-white/5 bg-black/20 backdrop-blur-md">
+        {disabledReason ? (
+          <ServiceUnavailableNotice message={disabledReason} className="mb-3" />
+        ) : null}
         <motion.button
           whileHover={{ scale: 1.01, backgroundColor: 'rgba(255,255,255,0.03)' }}
           whileTap={{ scale: 0.99 }}
           onClick={onGenerate}
-          disabled={isRunning || !prompt.trim()}
+          disabled={generateDisabled}
+          title={disabledReason || undefined}
           className="w-full h-14 rounded-2xl font-black text-[10px] uppercase tracking-[0.4em] flex items-center justify-center gap-3 transition-all disabled:opacity-20 relative overflow-hidden group/gen"
           style={{
             background: 'rgba(255,255,255,0.01)',
             border: '1px solid rgba(255,255,255,0.05)',
-            color: prompt.trim() ? '#fff' : '#3f3f46'
+            color: generateReady ? '#fff' : '#3f3f46'
           }}
         >
           {/* Subtle Glow Background behind text */}
-          {prompt.trim() && !isRunning && (
+          {generateReady && !isRunning && (
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/5 to-transparent pointer-events-none" />
           )}
 
           {/* Animated Gradient Border (Thin & Clean) */}
-          {prompt.trim() && (
+          {generateReady && (
             <div className="absolute inset-0 p-[1px] rounded-2xl overflow-hidden pointer-events-none">
               <motion.div
                 animate={{ rotate: 360 }}
@@ -420,10 +428,10 @@ export default function TrellisControls({
                 exit={{ opacity: 0 }}
                 className="flex items-center gap-3 relative z-10"
               >
-                <span className={prompt.trim() ? 'text-white' : 'text-zinc-700'}>Evolve Asset</span>
+                <span className={generateReady ? 'text-white' : 'text-zinc-700'}>Evolve Asset</span>
                 <div className="relative">
-                  <Zap className={`w-3.5 h-3.5 transition-all duration-500 ${prompt.trim() ? 'text-primary fill-primary/20' : 'text-zinc-800'}`} />
-                  {prompt.trim() && (
+                  <Zap className={`w-3.5 h-3.5 transition-all duration-500 ${generateReady ? 'text-primary fill-primary/20' : 'text-zinc-800'}`} />
+                  {generateReady && (
                     <motion.div
                       animate={{ scale: [1, 1.4, 1], opacity: [0, 0.3, 0] }}
                       transition={{ duration: 3, repeat: Infinity }}
