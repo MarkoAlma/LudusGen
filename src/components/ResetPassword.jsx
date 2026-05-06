@@ -118,7 +118,7 @@ export default function ResetPassword() {
       <AuthStage>
         <StatusCard>
           <div className="mx-auto mb-5 h-12 w-12 rounded-full border-4 border-white/10 border-t-primary animate-spin" />
-          <p className="text-sm font-black uppercase tracking-[0.28em] text-gray-400">Link ellenőrzése...</p>
+          <p className="text-sm font-black uppercase tracking-[0.28em] text-gray-400">Verifying link...</p>
         </StatusCard>
       </AuthStage>
     );
@@ -132,14 +132,14 @@ export default function ResetPassword() {
             <XCircle className="w-10 h-10 text-red-400" />
           </div>
           <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-red-300">Password reset</p>
-          <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">Hiba történt</h2>
+          <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">Error</h2>
           <p className="text-gray-400 font-bold leading-relaxed mb-8">{error}</p>
           <button
             onClick={() => navigate('/')}
             className="w-full min-h-12 rounded-xl border border-primary/50 bg-primary px-6 text-xs font-black uppercase tracking-widest text-white shadow-[0_0_30px_rgba(138,43,226,0.3)] transition-all hover:brightness-110 cursor-pointer inline-flex items-center justify-center gap-2"
           >
             <ArrowLeft className="h-4 w-4" />
-            Vissza a főoldalra
+            Back to home
           </button>
         </StatusCard>
       </AuthStage>
@@ -159,17 +159,17 @@ export default function ResetPassword() {
                 </div>
                 <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-primary">Security</p>
                 <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">
-                  Új jelszó beállítása
+                  Reset password
                 </h2>
                 <p className="text-gray-400 font-bold leading-relaxed">
-                  Fiók: <span className="text-primary">{email}</span>
+                  Email: <span className="text-primary">{email}</span>
                 </p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 pl-1">
-                    Új jelszó
+                    New password
                   </label>
                   <div className="relative">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 z-10">
@@ -196,16 +196,16 @@ export default function ResetPassword() {
 
                   {newPassword !== '' && !isPasswordValid && (
                     <div className="mt-3 space-y-2 validation-message">
-                      <ValidationRow valid={passwordValidation.minLength}>Minimum 8 karakter</ValidationRow>
-                      <ValidationRow valid={passwordValidation.hasUpperCase}>Legalább egy nagybetű</ValidationRow>
-                      <ValidationRow valid={passwordValidation.hasSpecialChar}>Legalább egy speciális karakter (!@#$%^&*...)</ValidationRow>
+                      <ValidationRow valid={passwordValidation.minLength}>At least 8 characters</ValidationRow>
+                      <ValidationRow valid={passwordValidation.hasUpperCase}>At least one uppercase letter</ValidationRow>
+                      <ValidationRow valid={passwordValidation.hasSpecialChar}>At least one special character (!@#$%^&*...)</ValidationRow>
                     </div>
                   )}
                 </div>
 
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 pl-1">
-                    Jelszó megerősítése
+                    Confirm password
                   </label>
                   <div className="relative">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 z-10">
@@ -219,17 +219,16 @@ export default function ResetPassword() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••"
-                      className={`w-full h-12 pl-12 pr-4 rounded-xl bg-white/[0.04] border ${
-                        confirmPassword !== '' && !doPasswordsMatch
-                          ? 'border-red-500/50'
-                          : 'border-white/10 hover:border-white/20 focus:border-primary/50'
-                      } text-white font-bold placeholder-gray-600 focus:outline-none focus:bg-white/[0.03] transition-all`}
+                      className={`w-full h-12 pl-12 pr-4 rounded-xl bg-white/[0.04] border ${confirmPassword !== '' && !doPasswordsMatch
+                        ? 'border-red-500/50'
+                        : 'border-white/10 hover:border-white/20 focus:border-primary/50'
+                        } text-white font-bold placeholder-gray-600 focus:outline-none focus:bg-white/[0.03] transition-all`}
                     />
                   </div>
                   {confirmPassword !== '' && !doPasswordsMatch && (
                     <div className="flex items-center gap-2 mt-3 text-xs font-bold text-red-400 validation-message">
                       <XCircle className="w-3 h-3" />
-                      <span>A jelszavak nem egyeznek</span>
+                      <span>Passwords do not match</span>
                     </div>
                   )}
                 </div>
@@ -245,21 +244,20 @@ export default function ResetPassword() {
                   type="submit"
                   disabled={!isFormValid || verifying}
                   style={{ cursor: (isFormValid && !verifying) ? 'pointer' : 'not-allowed' }}
-                  className={`w-full min-h-12 rounded-xl border px-6 text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all duration-300 ${
-                    (isFormValid && !verifying)
-                      ? 'bg-primary border-primary/50 text-white shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:brightness-110'
-                      : 'bg-white/5 border-white/10 text-white/40 cursor-not-allowed'
-                  }`}
+                  className={`w-full min-h-12 rounded-xl border px-6 text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all duration-300 ${(isFormValid && !verifying)
+                    ? 'bg-primary border-primary/50 text-white shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:brightness-110'
+                    : 'bg-white/5 border-white/10 text-white/40 cursor-not-allowed'
+                    }`}
                 >
                   {verifying ? (
                     <>
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Mentés...</span>
+                      <span>Saving...</span>
                     </>
                   ) : (
                     <>
                       <Lock className="w-5 h-5" />
-                      Jelszó mentése
+                      Save password
                     </>
                   )}
                 </button>
@@ -272,21 +270,21 @@ export default function ResetPassword() {
               </div>
               <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-primary">Security</p>
               <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">
-                Sikeres mentés!
+                Password saved successfully!
               </h2>
               <p className="text-gray-400 font-bold leading-relaxed mb-2">
-                A jelszavad sikeresen megváltozott.
+                Your password has been changed successfully.
               </p>
               <p className="text-xs font-black uppercase tracking-widest text-gray-500 inline-flex items-center justify-center gap-2">
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
-                Átirányítás a főoldalra...
+                Redirecting to home page...
               </p>
             </div>
           )}
         </div>
       </div>
 
-      <style>{`
+      <style jsx>{`
         @keyframes scale-check {
           0%, 100% { transform: scale(1); }
           50% { transform: scale(1.2); }

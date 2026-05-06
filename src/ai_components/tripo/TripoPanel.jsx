@@ -144,12 +144,9 @@ import toast from "react-hot-toast";
 
 /* ─── constants ─────────────────────────────────────────────────────── */
 const PAGE_SIZE = 10;
-<<<<<<< HEAD
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+// const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 const TRIPO_BALANCE_ENDPOINT = "/api/tripo/balance";
 const TRIPO_API_NO_BALANCE_CODE = "TRIPO_API_NO_BALANCE";
-=======
->>>>>>> bdb59f2c860444a817b2e3011fb301a2477c6775
 const ThreeViewer = lazy(() => import("../meshy/viewer/ThreeViewer"));
 const Shared3DHistory = lazy(() => import("../../components/shared/Shared3DHistory"));
 const DownloadModal = lazy(() => import("../trellis/DownloadModal"));
@@ -2340,8 +2337,8 @@ function logFrontendDebug(label, payload) {
   if (!import.meta.env.DEV || import.meta.env.VITE_TRIPO_DEBUG !== "true")
     return;
   try {
-      } catch {
-      }
+  } catch {
+  }
 }
 
 function formatApiError(data, fallback = "API error") {
@@ -2482,7 +2479,7 @@ export default function TripoPanel({
   );
   const [texSub, setTexSub] = useState(() =>
     sessionStorage.getItem("tripo_mode") === "texture_paint" &&
-    !TRIPO_PAINT_MODE_DISABLED
+      !TRIPO_PAINT_MODE_DISABLED
       ? "paint"
       : "generate",
   );
@@ -2995,7 +2992,7 @@ export default function TripoPanel({
           h.taskId === refineSelectedTaskId || h.id === refineSelectedTaskId,
       ) ||
       (activeH?.taskId === refineSelectedTaskId ||
-      activeH?.id === refineSelectedTaskId
+        activeH?.id === refineSelectedTaskId
         ? activeH
         : null)
     );
@@ -3077,8 +3074,8 @@ export default function TripoPanel({
     (mode === "segment" && segmentActionTaskId && !isSegmentModelVersionSupported
       ? `Segment is only available for 3D models generated with P1 or v3 AI models. This model is: ${segmentActionModelVersion}`
       : mode === "retopo" &&
-          retopoActionTaskId &&
-          !isRetopoModelVersionSupported
+        retopoActionTaskId &&
+        !isRetopoModelVersionSupported
         ? `Retopo is only available for 3D models generated with P1 or v3 AI models. This model is: ${retopoActionModelVersion}`
         : mode === "refine" && refineBlockedBySelectedSource
           ? effectiveRefineDisableReason
@@ -3097,7 +3094,7 @@ export default function TripoPanel({
           h.taskId === textureSelectedTaskId || h.id === textureSelectedTaskId,
       ) ||
       (activeH?.taskId === textureSelectedTaskId ||
-      activeH?.id === textureSelectedTaskId
+        activeH?.id === textureSelectedTaskId
         ? activeH
         : null)
     );
@@ -4224,7 +4221,7 @@ export default function TripoPanel({
                   fetch(`${BASE_URL}/api/tripo/task/${persisted.taskId}/ack`, {
                     method: "POST",
                     headers: { Authorization: `Bearer ${tok}` },
-                  }).catch(() => {}),
+                  }).catch(() => { }),
                 );
               }
             }
@@ -4281,7 +4278,7 @@ export default function TripoPanel({
                   fetch(`${BASE_URL}/api/tripo/task/${persisted.taskId}/ack`, {
                     method: "POST",
                     headers: { Authorization: `Bearer ${tok}` },
-                  }).catch(() => {}),
+                  }).catch(() => { }),
                 );
               }
             }
@@ -4320,7 +4317,7 @@ export default function TripoPanel({
                   fetch(`${BASE_URL}/api/tripo/task/${persisted.taskId}/ack`, {
                     method: "POST",
                     headers: { Authorization: `Bearer ${tok}` },
-                  }).catch(() => {}),
+                  }).catch(() => { }),
                 );
               }
             }
@@ -4373,7 +4370,7 @@ export default function TripoPanel({
                   fetch(`${BASE_URL}/api/tripo/task/${persisted.taskId}/ack`, {
                     method: "POST",
                     headers: { Authorization: `Bearer ${tok}` },
-                  }).catch(() => {}),
+                  }).catch(() => { }),
                 );
               }
             }
@@ -4701,10 +4698,10 @@ export default function TripoPanel({
       setManualSelectedItem(item);
       setSelectedPreviewThumb(
         getModelPreviewImageUrl(item) ||
-          item?.previewThumbnail ||
-          item?.thumbnail ||
-          item?.thumbnail_url ||
-          null,
+        item?.previewThumbnail ||
+        item?.thumbnail ||
+        item?.thumbnail_url ||
+        null,
       );
       setSelHistId(item.id);
       setGenStatus(item.status);
@@ -4776,8 +4773,8 @@ export default function TripoPanel({
       if (isRigItem || isAnimItem) {
         const rigId = isAnimItem
           ? item.params?.originalModelTaskId ||
-            item.params?.original_model_task_id ||
-            item.taskId
+          item.params?.original_model_task_id ||
+          item.taskId
           : item.taskId;
         setRiggedId(rigId || null);
         setRigStep("rigged");
@@ -5106,21 +5103,21 @@ export default function TripoPanel({
             const _retopoName = _retopoSrc?.name || _retopoSrc?.prompt || "";
             body = smartLowPoly
               ? {
-                  type: "smart_low_poly",
-                  original_model_task_id: retopoSourceTaskId,
-                  ...(quadMesh && { quad: true }),
-                  ...(polycount > 0 && { face_limit: polycount }),
-                  _sourceName: _retopoName,
-                }
+                type: "smart_low_poly",
+                original_model_task_id: retopoSourceTaskId,
+                ...(quadMesh && { quad: true }),
+                ...(polycount > 0 && { face_limit: polycount }),
+                _sourceName: _retopoName,
+              }
               : {
-                  type: "convert_model",
-                  original_model_task_id: retopoSourceTaskId,
-                  format: quadMesh ? "fbx" : outFormat || "glb",
-                  ...(quadMesh && { quad: true }),
-                  ...(polycount > 0 && { face_limit: polycount }),
-                  ...(pivotToBottom && { pivot_to_center_bottom: true }),
-                  _sourceName: _retopoName,
-                };
+                type: "convert_model",
+                original_model_task_id: retopoSourceTaskId,
+                format: quadMesh ? "fbx" : outFormat || "glb",
+                ...(quadMesh && { quad: true }),
+                ...(polycount > 0 && { face_limit: polycount }),
+                ...(pivotToBottom && { pivot_to_center_bottom: true }),
+                _sourceName: _retopoName,
+              };
             break;
           }
           case "texture": {
@@ -5211,15 +5208,15 @@ export default function TripoPanel({
                     texPrompt.trim() && { text: texPrompt.trim() }),
                   ...(texInputTab === "image" &&
                     imgToken && {
-                      image: {
-                        type: getTripoImageType(imgFile),
-                        file_token: imgToken,
-                      },
-                    }),
+                    image: {
+                      type: getTripoImageType(imgFile),
+                      file_token: imgToken,
+                    },
+                  }),
                   ...(texInputTab === "multi" &&
                     textureImageRefs.length === 4 && {
-                      images: textureImageRefs,
-                    }),
+                    images: textureImageRefs,
+                  }),
                 };
                 body = {
                   type: "texture_model",
@@ -6046,8 +6043,8 @@ export default function TripoPanel({
           // animate_retarget — save each animated_model URL as a separate history entry
           const animatedModels = Array.isArray(d.rawOutput?.animated_models)
             ? d.rawOutput.animated_models
-                .map(resolveTripoUrlNode)
-                .filter(Boolean)
+              .map(resolveTripoUrlNode)
+              .filter(Boolean)
             : null;
           const urlsToSave =
             animatedModels ?? (resolvedModelUrl ? [resolvedModelUrl] : []);
@@ -6623,232 +6620,232 @@ export default function TripoPanel({
               {mode === "generate" && (
                 <div className="tp-workflow-page">
                   <GeneratePanel
-                  genTab={genTab}
-                  setGenTab={setGenTab}
-                  modelVer={modelVer}
-                  setModelVer={setModelVer}
-                  prompt={prompt}
-                  setPrompt={setPrompt}
-                  negPrompt={negPrompt}
-                  setNegPrompt={setNegPrompt}
-                  makeBetter={makeBetter}
-                  setMakeBetter={setMakeBetter}
-                  batchImages={batchImages}
-                  setBatchImages={setBatchImages}
-                  meshQ={meshQ}
-                  setMeshQ={setMeshQ}
-                  inParts={inParts}
-                  setInParts={setInParts}
-                  privacy={privacy}
-                  setPrivacy={setPrivacy}
-                  texOn={texOn}
-                  setTexOn={setTexOn}
-                  tex4K={tex4K}
-                  setTex4K={setTex4K}
-                  pbrOn={pbrOn}
-                  setPbrOn={setPbrOn}
-                  polycount={polycount}
-                  setPolycount={setPolycount}
-                  quadMesh={quadMesh}
-                  setQuadMesh={setQuadMesh}
-                  smartLowPoly={smartLowPoly}
-                  setSmartLowPoly={setSmartLowPoly}
-                  tPose={tPose}
-                  setTPose={setTPose}
-                  modelSeed={modelSeed}
-                  setModelSeed={setModelSeed}
-                  textureSeed={textureSeed}
-                  setTextureSeed={setTextureSeed}
-                  imageSeed={imageSeed}
-                  setImageSeed={setImageSeed}
-                  autoSize={autoSize}
-                  setAutoSize={setAutoSize}
-                  exportUv={exportUv}
-                  setExportUv={setExportUv}
-                  multiviewOriginalTaskId={selectedMultiviewImageTaskId}
-                  multiImages={multiImages}
-                  setMultiImages={setMultiImages}
-                  canGen={canGen}
-                  getIdToken={getIdToken}
-                  handleMultiImg={handleMultiImg}
-                  handleBatchImg={handleBatchImg}
-                  color={modeMeta.accent}
-                  isRunning={isRunning}
-                  handleGen={handleGen}
-                  setErrorMsg={setErrorMsg}
-                  activeStyles={activeStyle}
-                  onStyleToggle={handleStyleToggle}
-                  aiSuggestedNeg={aiSuggestedNeg}
-                  setAiSuggestedNeg={setAiSuggestedNeg}
+                    genTab={genTab}
+                    setGenTab={setGenTab}
+                    modelVer={modelVer}
+                    setModelVer={setModelVer}
+                    prompt={prompt}
+                    setPrompt={setPrompt}
+                    negPrompt={negPrompt}
+                    setNegPrompt={setNegPrompt}
+                    makeBetter={makeBetter}
+                    setMakeBetter={setMakeBetter}
+                    batchImages={batchImages}
+                    setBatchImages={setBatchImages}
+                    meshQ={meshQ}
+                    setMeshQ={setMeshQ}
+                    inParts={inParts}
+                    setInParts={setInParts}
+                    privacy={privacy}
+                    setPrivacy={setPrivacy}
+                    texOn={texOn}
+                    setTexOn={setTexOn}
+                    tex4K={tex4K}
+                    setTex4K={setTex4K}
+                    pbrOn={pbrOn}
+                    setPbrOn={setPbrOn}
+                    polycount={polycount}
+                    setPolycount={setPolycount}
+                    quadMesh={quadMesh}
+                    setQuadMesh={setQuadMesh}
+                    smartLowPoly={smartLowPoly}
+                    setSmartLowPoly={setSmartLowPoly}
+                    tPose={tPose}
+                    setTPose={setTPose}
+                    modelSeed={modelSeed}
+                    setModelSeed={setModelSeed}
+                    textureSeed={textureSeed}
+                    setTextureSeed={setTextureSeed}
+                    imageSeed={imageSeed}
+                    setImageSeed={setImageSeed}
+                    autoSize={autoSize}
+                    setAutoSize={setAutoSize}
+                    exportUv={exportUv}
+                    setExportUv={setExportUv}
+                    multiviewOriginalTaskId={selectedMultiviewImageTaskId}
+                    multiImages={multiImages}
+                    setMultiImages={setMultiImages}
+                    canGen={canGen}
+                    getIdToken={getIdToken}
+                    handleMultiImg={handleMultiImg}
+                    handleBatchImg={handleBatchImg}
+                    color={modeMeta.accent}
+                    isRunning={isRunning}
+                    handleGen={handleGen}
+                    setErrorMsg={setErrorMsg}
+                    activeStyles={activeStyle}
+                    onStyleToggle={handleStyleToggle}
+                    aiSuggestedNeg={aiSuggestedNeg}
+                    setAiSuggestedNeg={setAiSuggestedNeg}
                   />
                 </div>
               )}
               {mode === "views" && (
                 <div className="tp-workflow-page">
                   <MultiviewImagesPanel
-                  mode={multiviewImageMode}
-                  setMode={setMultiviewImageMode}
-                  prompt={prompt}
-                  setPrompt={setPrompt}
-                  referenceImage={imageReference}
-                  setReferenceImage={setImageReference}
-                  uploadReferenceImage={handleBatchImg}
-                  generationModel={generationModel}
-                  setGenerationModel={setGenerationModel}
-                  generationOrientation={generationOrientation}
-                  setGenerationOrientation={setGenerationOrientation}
-                  generationCompress={generationCompress}
-                  setGenerationCompress={setGenerationCompress}
-                  generationRenderImage={generationRenderImage}
-                  setGenerationRenderImage={setGenerationRenderImage}
-                  generationTextureAlignment={generationTextureAlignment}
-                  setGenerationTextureAlignment={setGenerationTextureAlignment}
-                  sourceImage={multiviewReference}
-                  setSourceImage={setMultiviewReference}
-                  uploadImage={handleMultiImg}
-                  hasSelectedTask={Boolean(selectedMultiviewImageTaskId)}
-                  editPrompt={multiviewEditPrompt}
-                  setEditPrompt={setMultiviewEditPrompt}
-                  editView={multiviewEditView}
-                  setEditView={setMultiviewEditView}
-                  getIdToken={getIdToken}
+                    mode={multiviewImageMode}
+                    setMode={setMultiviewImageMode}
+                    prompt={prompt}
+                    setPrompt={setPrompt}
+                    referenceImage={imageReference}
+                    setReferenceImage={setImageReference}
+                    uploadReferenceImage={handleBatchImg}
+                    generationModel={generationModel}
+                    setGenerationModel={setGenerationModel}
+                    generationOrientation={generationOrientation}
+                    setGenerationOrientation={setGenerationOrientation}
+                    generationCompress={generationCompress}
+                    setGenerationCompress={setGenerationCompress}
+                    generationRenderImage={generationRenderImage}
+                    setGenerationRenderImage={setGenerationRenderImage}
+                    generationTextureAlignment={generationTextureAlignment}
+                    setGenerationTextureAlignment={setGenerationTextureAlignment}
+                    sourceImage={multiviewReference}
+                    setSourceImage={setMultiviewReference}
+                    uploadImage={handleMultiImg}
+                    hasSelectedTask={Boolean(selectedMultiviewImageTaskId)}
+                    editPrompt={multiviewEditPrompt}
+                    setEditPrompt={setMultiviewEditPrompt}
+                    editView={multiviewEditView}
+                    setEditView={setMultiviewEditView}
+                    getIdToken={getIdToken}
                   />
                 </div>
               )}
               {mode === "segment" && (
                 <div className="tp-workflow-page">
                   <Segment
-                  segSub={segSub}
-                  activeTaskId={activeTaskId}
-                  isRiggedInput={isRiggedInput}
-                  isSegmentOutput={isSegOutput}
-                  isGeneratedInParts={isGeneratedInParts}
-                  isFillPartsCompatible={isFillPartsCompatible}
-                  color={modeMeta.accent}
+                    segSub={segSub}
+                    activeTaskId={activeTaskId}
+                    isRiggedInput={isRiggedInput}
+                    isSegmentOutput={isSegOutput}
+                    isGeneratedInParts={isGeneratedInParts}
+                    isFillPartsCompatible={isFillPartsCompatible}
+                    color={modeMeta.accent}
                   />
                 </div>
               )}
               {mode === "retopo" && (
                 <div className="tp-workflow-page">
                   <Retopo
-                  quad={quadMesh}
-                  setQuad={setQuadMesh}
-                  smartLowPoly={smartLowPoly}
-                  setSmartLowPoly={setSmartLowPoly}
-                  polycount={polycount}
-                  setPolycount={setPolycount}
-                  outFormat={outFormat}
-                  setOutFormat={setOutFormat}
-                  pivotToBottom={pivotToBottom}
-                  setPivotToBottom={setPivotToBottom}
-                  activeTaskId={activeTaskId}
-                  color={modeMeta.accent}
+                    quad={quadMesh}
+                    setQuad={setQuadMesh}
+                    smartLowPoly={smartLowPoly}
+                    setSmartLowPoly={setSmartLowPoly}
+                    polycount={polycount}
+                    setPolycount={setPolycount}
+                    outFormat={outFormat}
+                    setOutFormat={setOutFormat}
+                    pivotToBottom={pivotToBottom}
+                    setPivotToBottom={setPivotToBottom}
+                    activeTaskId={activeTaskId}
+                    color={modeMeta.accent}
                   />
                 </div>
               )}
               {mode === "texture" && (
                 <div className="tp-workflow-page">
                   <Texture
-                  mode={texSub === "paint" ? "texture_edit" : "texture"}
-                  activeTaskId={
-                    texSub === "paint"
-                      ? textureEditSourceTaskId ||
+                    mode={texSub === "paint" ? "texture_edit" : "texture"}
+                    activeTaskId={
+                      texSub === "paint"
+                        ? textureEditSourceTaskId ||
                         textureEditTaskId ||
                         activeTaskId
-                      : textureSelectedTaskId || activeTaskId
-                  }
-                  activeModelName={
-                    texSub === "paint"
-                      ? textureEditSourceDisplayName || textureEditDisplayName
-                      : textureTargetDisplayName
-                  }
-                  textureTargetTaskId={textureSelectedTaskId || activeTaskId}
-                  textureTargetName={textureTargetDisplayName}
-                  pbrTargetTaskId={
-                    textureSourceTaskId || textureSelectedTaskId || activeTaskId
-                  }
-                  pbrTargetName={textureSourceDisplayName}
-                  pbrTargetResolved={pbrSourceResolvedFromUpstream}
-                  onUseOriginalModel={() =>
-                    handleUseOriginalModel(textureSourceTaskId)
-                  }
-                  getIdToken={getIdToken}
-                  texInputTab={texInputTab}
-                  setTexInputTab={setTexInputTab}
-                  texPrompt={texPrompt}
-                  setTexPrompt={setTexPrompt}
-                  imgPrev={imgPrev}
-                  imgToken={imgToken}
-                  imgUploading={imgUploading}
-                  handleImg={handleImg}
-                  fileRef={fileRef}
-                  multiImages={multiImages}
-                  setMultiImages={setMultiImages}
-                  uploadTextureImage={uploadImageStsFile}
-                  textureModelVer={textureModelVer}
-                  setTextureModelVer={setTextureModelVer}
-                  tex4K={tex4K}
-                  setTex4K={setTex4K}
-                  pbrOn={texPbr}
-                  setPbrOn={setTexPbr}
-                  pbrAvailable={textureSourceHasTexture}
-                  texAlignment={texAlignment}
-                  setTexAlignment={setTexAlignment}
-                  brushMode={brushMode}
-                  setBrushMode={setBrushMode}
-                  brushPrompt={brushPrompt}
-                  setBrushPrompt={setBrushPrompt}
-                  creativity={creativity}
-                  setCreativity={setCreativity}
-                  brushColor={brushColor}
-                  setBrushColor={setBrushColor}
-                  brushSize={brushSize}
-                  setBrushSize={setBrushSize}
-                  brushOpacity={brushOpacity}
-                  setBrushOpacity={setBrushOpacity}
-                  uvOverlapWarning={paintUvOverlapWarning}
-                  canvasRef={canvasRef}
-                  color={modeMeta.accent}
-                  onClearPaint={() => sceneRef.current?.clearPaint()}
-                  paintModeDisabled={TRIPO_PAINT_MODE_DISABLED}
-                  paintModeDisabledMessage={TRIPO_PAINT_MODE_DISABLED_MESSAGE}
+                        : textureSelectedTaskId || activeTaskId
+                    }
+                    activeModelName={
+                      texSub === "paint"
+                        ? textureEditSourceDisplayName || textureEditDisplayName
+                        : textureTargetDisplayName
+                    }
+                    textureTargetTaskId={textureSelectedTaskId || activeTaskId}
+                    textureTargetName={textureTargetDisplayName}
+                    pbrTargetTaskId={
+                      textureSourceTaskId || textureSelectedTaskId || activeTaskId
+                    }
+                    pbrTargetName={textureSourceDisplayName}
+                    pbrTargetResolved={pbrSourceResolvedFromUpstream}
+                    onUseOriginalModel={() =>
+                      handleUseOriginalModel(textureSourceTaskId)
+                    }
+                    getIdToken={getIdToken}
+                    texInputTab={texInputTab}
+                    setTexInputTab={setTexInputTab}
+                    texPrompt={texPrompt}
+                    setTexPrompt={setTexPrompt}
+                    imgPrev={imgPrev}
+                    imgToken={imgToken}
+                    imgUploading={imgUploading}
+                    handleImg={handleImg}
+                    fileRef={fileRef}
+                    multiImages={multiImages}
+                    setMultiImages={setMultiImages}
+                    uploadTextureImage={uploadImageStsFile}
+                    textureModelVer={textureModelVer}
+                    setTextureModelVer={setTextureModelVer}
+                    tex4K={tex4K}
+                    setTex4K={setTex4K}
+                    pbrOn={texPbr}
+                    setPbrOn={setTexPbr}
+                    pbrAvailable={textureSourceHasTexture}
+                    texAlignment={texAlignment}
+                    setTexAlignment={setTexAlignment}
+                    brushMode={brushMode}
+                    setBrushMode={setBrushMode}
+                    brushPrompt={brushPrompt}
+                    setBrushPrompt={setBrushPrompt}
+                    creativity={creativity}
+                    setCreativity={setCreativity}
+                    brushColor={brushColor}
+                    setBrushColor={setBrushColor}
+                    brushSize={brushSize}
+                    setBrushSize={setBrushSize}
+                    brushOpacity={brushOpacity}
+                    setBrushOpacity={setBrushOpacity}
+                    uvOverlapWarning={paintUvOverlapWarning}
+                    canvasRef={canvasRef}
+                    color={modeMeta.accent}
+                    onClearPaint={() => sceneRef.current?.clearPaint()}
+                    paintModeDisabled={TRIPO_PAINT_MODE_DISABLED}
+                    paintModeDisabledMessage={TRIPO_PAINT_MODE_DISABLED_MESSAGE}
                   />
                 </div>
               )}
               {mode === "animate" && (
                 <div className="tp-workflow-page">
                   <Animate
-                  animId={animId}
-                  activeTaskId={activeTaskId}
-                  animSearch={animSearch}
-                  setAnimSearch={setAnimSearch}
-                  animCat={animCat}
-                  setAnimCat={setAnimCat}
-                  selAnim={selAnim}
-                  setSelAnim={setSelAnim}
-                  animModelVer={animModelVer}
-                  setAnimModelVer={setAnimModelVer}
-                  filtAnims={filtAnims}
-                  rigStep={rigStep}
-                  rigBtnLocked={rigBtnLocked}
-                  handleAutoRig={handleAutoRig}
-                  rigType={rigType}
-                  setRigType={setRigType}
-                  rigSpec={rigSpec}
-                  setRigSpec={setRigSpec}
-                  detectedRigType={detectedRigType}
-                  detectedRigModelVer={detectedRigModelVer}
-                  detectedRigSpec={detectedRigSpec}
-                  rigCompat={rigCompat}
-                  animOutFormat={animOutFormat}
-                  setAnimOutFormat={setAnimOutFormat}
-                  animBakeAnimation={animBakeAnimation}
-                  setAnimBakeAnimation={setAnimBakeAnimation}
-                  animExportGeometry={animExportGeometry}
-                  setAnimExportGeometry={setAnimExportGeometry}
-                  animAnimateInPlace={animAnimateInPlace}
-                  setAnimAnimateInPlace={setAnimAnimateInPlace}
-                  color={modeMeta.accent}
+                    animId={animId}
+                    activeTaskId={activeTaskId}
+                    animSearch={animSearch}
+                    setAnimSearch={setAnimSearch}
+                    animCat={animCat}
+                    setAnimCat={setAnimCat}
+                    selAnim={selAnim}
+                    setSelAnim={setSelAnim}
+                    animModelVer={animModelVer}
+                    setAnimModelVer={setAnimModelVer}
+                    filtAnims={filtAnims}
+                    rigStep={rigStep}
+                    rigBtnLocked={rigBtnLocked}
+                    handleAutoRig={handleAutoRig}
+                    rigType={rigType}
+                    setRigType={setRigType}
+                    rigSpec={rigSpec}
+                    setRigSpec={setRigSpec}
+                    detectedRigType={detectedRigType}
+                    detectedRigModelVer={detectedRigModelVer}
+                    detectedRigSpec={detectedRigSpec}
+                    rigCompat={rigCompat}
+                    animOutFormat={animOutFormat}
+                    setAnimOutFormat={setAnimOutFormat}
+                    animBakeAnimation={animBakeAnimation}
+                    setAnimBakeAnimation={setAnimBakeAnimation}
+                    animExportGeometry={animExportGeometry}
+                    setAnimExportGeometry={setAnimExportGeometry}
+                    animAnimateInPlace={animAnimateInPlace}
+                    setAnimAnimateInPlace={setAnimAnimateInPlace}
+                    color={modeMeta.accent}
                   />
                 </div>
               )}
@@ -7018,18 +7015,16 @@ export default function TripoPanel({
                             whileHover={{ y: -1, scale: 1.01 }}
                             whileTap={{ scale: 0.97 }}
                             aria-pressed={isActive}
-                            className={`group relative overflow-hidden rounded-[1.15rem] border px-3 py-3 text-[10px] font-black uppercase tracking-[0.24em] transition-all duration-300 ${
-                              isActive
+                            className={`group relative overflow-hidden rounded-[1.15rem] border px-3 py-3 text-[10px] font-black uppercase tracking-[0.24em] transition-all duration-300 ${isActive
                                 ? "border-sky-300/52 bg-white/[0.09] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),0_0_28px_rgba(47,140,255,0.20)]"
                                 : "border-white/16 bg-white/[0.04] text-zinc-300 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.04)] hover:border-sky-300/34 hover:bg-white/[0.085] hover:text-white hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.05),0_0_22px_rgba(47,140,255,0.12)]"
-                            }`}
+                              }`}
                           >
                             <span
-                              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
-                                isActive
+                              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${isActive
                                   ? "bg-sky-300/[0.12] opacity-100"
                                   : "bg-sky-300/[0.10] opacity-0 group-hover:opacity-100"
-                              }`}
+                                }`}
                             />
                             <span className="relative flex items-center justify-center">
                               <span>{label}</span>
@@ -7072,7 +7067,7 @@ export default function TripoPanel({
                     placeholder={
                       prompt
                         ? prompt.trim().split(/\s+/).slice(0, 2).join(" ") ||
-                          "Model neve…"
+                        "Model neve…"
                         : "Model neve…"
                     }
                     value={modelName}
@@ -7390,11 +7385,10 @@ export default function TripoPanel({
                       ) : null}
                       <motion.button
                         whileTap={{ scale: 0.97 }}
-                        className={`w-full h-12 rounded-xl flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-300 ${
-                          canGen
+                        className={`w-full h-12 rounded-xl flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-300 ${canGen
                             ? "bg-[#8a2be2] text-white border border-[#8a2be2]/50 shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:bg-[#9c40f4] hover:shadow-[0_0_40px_rgba(138,43,226,0.5)]"
                             : "bg-white/[0.03] text-zinc-500 border border-white/5 cursor-not-allowed"
-                        }`}
+                          }`}
                         onClick={handleGen}
                         disabled={!canGen}
                         title={
@@ -7440,8 +7434,8 @@ export default function TripoPanel({
                     await downloadImageHistoryZip(
                       i,
                       i.name ||
-                        i.prompt ||
-                        `tripo_images_${i.taskId || Date.now()}`,
+                      i.prompt ||
+                      `tripo_images_${i.taskId || Date.now()}`,
                     );
                   } catch (e) {
                     alert(e.message);
@@ -7842,11 +7836,10 @@ function TripoWorkspaceWrapper({
               <button
                 key={i}
                 onClick={() => onSwitchClip(i)}
-                className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap ${
-                  activeClipIdx === i
+                className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap ${activeClipIdx === i
                     ? "bg-white/[0.075] text-sky-50 border border-sky-300/30 shadow-[0_0_20px_rgba(47,140,255,0.12)]"
                     : "text-zinc-500 hover:text-zinc-300 hover:bg-white/5"
-                }`}
+                  }`}
               >
                 {clip.name || `Clip ${i + 1}`}
               </button>
@@ -8287,14 +8280,14 @@ function SelectedHistoryPreview({
 
       {canOpenImagePopup && imagePopupOpen && typeof document !== "undefined"
         ? createPortal(
-            <SelectedHistoryImagePopup
-              images={imageUrls}
-              title={displayName}
-              color={color}
-              onClose={() => setImagePopupOpen(false)}
-            />,
-            document.body,
-          )
+          <SelectedHistoryImagePopup
+            images={imageUrls}
+            title={displayName}
+            color={color}
+            onClose={() => setImagePopupOpen(false)}
+          />,
+          document.body,
+        )
         : null}
     </>
   );
