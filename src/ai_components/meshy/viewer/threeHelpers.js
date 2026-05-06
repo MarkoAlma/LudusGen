@@ -212,18 +212,6 @@ export function syncCamera(camera, c) {
   camera.lookAt(c.panX, c.panY, pz);
 }
 
-export function buildPlaceholder(THREE, color) {
-  const geo = new THREE.TorusKnotGeometry(0.7, 0.26, 140, 22);
-  const mat = new THREE.MeshStandardMaterial({
-    color: hexToInt(color) || 0x7c3aed, metalness: 0.4, roughness: 0.3,
-  });
-  const m = new THREE.Mesh(geo, mat);
-  m.castShadow = true; m.userData.isPlaceholder = true;
-  geo.computeBoundingBox();
-  m.position.y = -1 - geo.boundingBox.min.y;
-  return m;
-}
-
 export function createSunLight(THREE, scene) {
   const sun = new THREE.DirectionalLight(0xffffff, 0.5);
   sun.castShadow = true;
@@ -774,9 +762,8 @@ function looksLikeAsciiStl(text = '') {
 }
 
 export function loadGLB(s, url, currentViewMode, autoSpin = false, wireframeOverlay = false, wireOpacity = 0.22, wireHexColor = 0xffffff, showRig = false, onRigDetected = null, segmentHighlight = false, segmentEdgeColor = 0x00ff88, onModelLoaded = null, onModelError = null) {
-  const { THREE, scene, placeholder } = s;
+  const { THREE, scene } = s;
   if (!THREE) return;
-  if (placeholder) placeholder.visible = !s.model;
   cleanupTextureReadyListeners(s);
 
   // Cancel any in-flight load — stale handleSuccess will no-op
@@ -888,7 +875,6 @@ export function loadGLB(s, url, currentViewMode, autoSpin = false, wireframeOver
     s._segmentMeshes = segmentMeshes;
     s.origMaterials.clear();
     nextOrigMaterials.forEach((mat, uuid) => s.origMaterials.set(uuid, mat));
-    if (placeholder) placeholder.visible = false;
     scene.add(model);
     s.model = model;
     s.cam.radius = 7;
@@ -1009,7 +995,7 @@ export function applySegmentHighlight(s, show, edgeColor = 0x00ff88, options = {
   if (!s?.scene) return;
   const { async = false, onComplete = null, batchSize = 8, edgeBatchSize = 2, frameBudget = 6 } = options;
 
-  const root = s.model || s.placeholder;
+  const root = s.model;
   if (!root) return;
 
   if (s._segmentBuildToken) {
@@ -1271,7 +1257,7 @@ export function focusOnHit(s, ndcX, ndcY) {
   s.raycaster.setFromCamera(mouse, s.camera);
 
   const targets = [];
-  const root = s.model || s.placeholder;
+  const root = s.model;
   if (!root) return false;
   root.traverse(node => {
     if (node.isMesh && !node.userData.isGround && !node.userData.isWireframeOverlay

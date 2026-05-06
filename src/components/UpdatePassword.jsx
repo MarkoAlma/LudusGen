@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Lock, Eye, EyeOff, CheckCircle2, XCircle, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Lock, Eye, EyeOff, CheckCircle2, XCircle, X, Sparkles } from 'lucide-react';
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { auth } from '../firebase/firebaseApp';
 
@@ -14,13 +15,22 @@ export default function UpdatePassword({ isOpen, onClose }) {
   const [success, setSuccess] = useState(false);
   const [mouseDownTarget, setMouseDownTarget] = useState(null);
 
-  // ✅ Másolás/Beillesztés megakadályozása a jelszó mezőbe
+  React.useEffect(() => {
+    if (!isOpen) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [isOpen]);
+
   const handlePasswordCopyPaste = (e) => {
     e.preventDefault();
     return false;
   };
 
-  // Jelszó validáció
   const passwordValidation = {
     minLength: newPassword.length >= 8,
     hasUpperCase: /\p{Lu}/u.test(newPassword),
@@ -32,9 +42,9 @@ export default function UpdatePassword({ isOpen, onClose }) {
     passwordValidation.hasUpperCase &&
     passwordValidation.hasSpecialChar;
 
-  const doPasswordsMatch = 
-    newPassword !== '' && 
-    confirmPassword !== '' && 
+  const doPasswordsMatch =
+    newPassword !== '' &&
+    confirmPassword !== '' &&
     newPassword === confirmPassword;
 
   const isFormValid = oldPassword !== '' && isPasswordValid && doPasswordsMatch;
@@ -47,16 +57,15 @@ export default function UpdatePassword({ isOpen, onClose }) {
 
     try {
       const user = auth.currentUser;
-      
+
       if (!user || !user.email) {
         setError('You are not logged in');
         setVerifying(false);
         return;
       }
 
-      // Felhasználó újrahitelesítése a régi jelszóval
       const credential = EmailAuthProvider.credential(user.email, oldPassword);
-      
+
       try {
         await reauthenticateWithCredential(user, credential);
       } catch (reauthError) {
@@ -72,14 +81,11 @@ export default function UpdatePassword({ isOpen, onClose }) {
         return;
       }
 
-      // Ha a régi jelszó helyes, új jelszó beállítása
       await updatePassword(user, newPassword);
       setSuccess(true);
-      
-      // 1.5 másodperc múlva bezárás és reset
+
       setTimeout(() => {
         onClose();
-        // Reset form
         setOldPassword('');
         setNewPassword('');
         setConfirmPassword('');
@@ -100,12 +106,12 @@ export default function UpdatePassword({ isOpen, onClose }) {
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <>
       <div
-        className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-fade-in"
+        className="fixed inset-0 z-[10000] isolate flex items-start justify-center overflow-y-auto overscroll-contain bg-[#03000a]/90 px-3 py-[calc(env(safe-area-inset-top,0px)+0.75rem)] pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] backdrop-blur-2xl animate-fade-in sm:items-center sm:p-4"
         onMouseDown={(e) => {
           setMouseDownTarget(e.target);
         }}
@@ -117,120 +123,68 @@ export default function UpdatePassword({ isOpen, onClose }) {
         }}
       >
         <div
-          className="relative w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-scale-inKetto"
+          className="relative my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[2rem] border border-white/10 bg-[#111111] text-white shadow-[0_8px_32px_rgba(0,0,0,0.55),0_0_60px_rgba(138,43,226,0.14)] backdrop-blur-xl animate-scale-inKetto"
           onClick={(e) => e.stopPropagation()}
-          style={{
-            transform: "scale(0.88)",
-            background: "linear-gradient(to bottom, #1a1a2e 0%, #0f0f1e 100%)",
-            border: "1px solid rgba(168, 85, 247, 0.3)",
-          }}
         >
-          {/* Close Button */}
+          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent" />
+
           <button
-            style={{cursor:'pointer'}}
             onClick={onClose}
-            className="absolute top-4 left-4 z-50 p-2 rounded-full bg-white/5 hover:bg-white/10 transition text-gray-400 hover:text-white"
+            className="absolute right-4 top-4 z-50 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-white/10 bg-white/5 text-gray-400 transition-all hover:border-white/20 hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
 
-          <div className="relative z-10 p-8">
+          <div className="relative z-10 p-6 md:p-8">
             {!success ? (
               <>
-                <div className="text-center mb-8">
-                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-600 to-pink-600 mb-4">
-                    <Lock className="w-8 h-8 text-white" />
+                <div className="text-center mb-8 pr-10">
+                  <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 border border-primary/30 text-primary mb-4 shadow-[0_0_32px_rgba(138,43,226,0.24)]">
+                    <Lock className="w-8 h-8" />
                   </div>
-                  <h2 className="text-3xl font-black text-white mb-2">
-                    Update Password
+                  <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-primary">Security</p>
+                  <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">
+                    Update Password.
                   </h2>
-                  <p className="text-gray-400">
+                  <p className="text-gray-400 font-bold leading-relaxed">
                     Enter your current and new password
                   </p>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  {/* Régi jelszó */}
-                  <div>
-                    <label className="block text-sm font-semibold text-purple-300 mb-2">
-                      Current Password
-                    </label>
-                    <div className="relative">
-                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 z-10">
-                        <Lock className="w-5 h-5" />
-                      </div>
-                      <input
-                        type={showOldPassword ? 'text' : 'password'}
-                        value={oldPassword}
-                        onChange={(e) => setOldPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full pl-12 pr-12 py-3 rounded-xl bg-black/40 border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 transition-all"
-                        autoFocus
-                      />
-                      <button
-                        type="button"
-                        style={{cursor:'pointer'}}
-                        onClick={() => setShowOldPassword(!showOldPassword)}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-purple-400 transition-colors z-10"
-                      >
-                        {showOldPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                      </button>
+                <form onSubmit={handleSubmit} className="space-y-5">
+                  <PasswordInput
+                    label="Current Password"
+                    value={oldPassword}
+                    onChange={(e) => setOldPassword(e.target.value)}
+                    visible={showOldPassword}
+                    onToggle={() => setShowOldPassword(!showOldPassword)}
+                    autoFocus
+                  />
+
+                  <PasswordInput
+                    label="New Password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    visible={showNewPassword}
+                    onToggle={() => setShowNewPassword(!showNewPassword)}
+                    onCopy={handlePasswordCopyPaste}
+                    onCut={handlePasswordCopyPaste}
+                  />
+
+                  {newPassword !== '' && !isPasswordValid && (
+                    <div className="space-y-2 validation-message">
+                      <ValidationRow valid={passwordValidation.minLength}>Minimum 8 characters</ValidationRow>
+                      <ValidationRow valid={passwordValidation.hasUpperCase}>At least one uppercase letter</ValidationRow>
+                      <ValidationRow valid={passwordValidation.hasSpecialChar}>At least one special character (!@#$%^&*...)</ValidationRow>
                     </div>
-                  </div>
+                  )}
 
-                  {/* Új jelszó */}
                   <div>
-                    <label className="block text-sm font-semibold text-purple-300 mb-2">
-                      New Password
-                    </label>
-                    <div className="relative">
-                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 z-10">
-                        <Lock className="w-5 h-5" />
-                      </div>
-                      <input
-                        onCopy={handlePasswordCopyPaste}
-                        onCut={handlePasswordCopyPaste}
-                        type={showNewPassword ? 'text' : 'password'}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full pl-12 pr-12 py-3 rounded-xl bg-black/40 border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 transition-all"
-                      />
-                      <button
-                        type="button"
-                        style={{cursor:'pointer'}}
-                        onClick={() => setShowNewPassword(!showNewPassword)}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-purple-400 transition-colors z-10"
-                      >
-                        {showNewPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                      </button>
-                    </div>
-
-                    {newPassword !== '' && !isPasswordValid && (
-                      <div className="mt-2 space-y-1 validation-message">
-                        <div className={`flex items-center gap-1 text-xs transition-all duration-300 ${passwordValidation.minLength ? 'text-green-400' : 'text-red-400'}`}>
-                          {passwordValidation.minLength ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                          <span>Minimum 8 characters</span>
-                        </div>
-                        <div className={`flex items-center gap-1 text-xs transition-all duration-300 ${passwordValidation.hasUpperCase ? 'text-green-400' : 'text-red-400'}`}>
-                          {passwordValidation.hasUpperCase ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                          <span>At least one uppercase letter</span>
-                        </div>
-                        <div className={`flex items-center gap-1 text-xs transition-all duration-300 ${passwordValidation.hasSpecialChar ? 'text-green-400' : 'text-red-400'}`}>
-                          {passwordValidation.hasSpecialChar ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                          <span>At least one special character (!@#$%^&*...)</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Jelszó megerősítése */}
-                  <div>
-                    <label className="block text-sm font-semibold text-purple-300 mb-2">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 pl-1">
                       Confirm New Password
                     </label>
                     <div className="relative">
-                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 z-10">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 z-10">
                         <Lock className="w-5 h-5" />
                       </div>
                       <input
@@ -241,15 +195,15 @@ export default function UpdatePassword({ isOpen, onClose }) {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="••••••••"
-                        className={`w-full pl-12 pr-4 py-3 rounded-xl bg-black/40 border ${
+                        className={`w-full h-12 pl-12 pr-4 rounded-xl bg-white/[0.04] border ${
                           confirmPassword !== '' && !doPasswordsMatch
                             ? 'border-red-500/50'
-                            : 'border-purple-500/30'
-                        } text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 transition-all`}
+                            : 'border-white/10 hover:border-white/20 focus:border-primary/50'
+                        } text-white font-bold placeholder-gray-600 focus:outline-none focus:bg-white/[0.03] transition-all`}
                       />
                     </div>
                     {confirmPassword !== '' && !doPasswordsMatch && (
-                      <div className="flex items-center gap-1 mt-2 text-xs text-red-400 validation-message">
+                      <div className="flex items-center gap-2 mt-3 text-xs font-bold text-red-400 validation-message">
                         <XCircle className="w-3 h-3" />
                         <span>Passwords do not match</span>
                       </div>
@@ -259,7 +213,7 @@ export default function UpdatePassword({ isOpen, onClose }) {
                   {error && (
                     <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/30 validation-message">
                       <XCircle className="w-5 h-5 text-red-400 flex-shrink-0" />
-                      <span className="text-red-400 text-sm">{error}</span>
+                      <span className="text-red-300 text-sm font-bold">{error}</span>
                     </div>
                   )}
 
@@ -267,10 +221,10 @@ export default function UpdatePassword({ isOpen, onClose }) {
                     type="submit"
                     disabled={!isFormValid || verifying}
                     style={{ cursor: (isFormValid && !verifying) ? 'pointer' : 'not-allowed' }}
-                    className={`w-full py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all duration-300 ${
+                    className={`w-full min-h-12 rounded-xl border px-6 text-xs font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all duration-300 ${
                       (isFormValid && !verifying)
-                        ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:shadow-2xl hover:shadow-purple-500/50 hover:scale-105'
-                        : 'bg-gradient-to-r from-purple-600/40 to-pink-600/40 text-white/50 cursor-not-allowed'
+                        ? 'bg-primary border-primary/50 text-white shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:brightness-110'
+                        : 'bg-white/5 border-white/10 text-white/40 cursor-not-allowed'
                     }`}
                   >
                     {verifying ? (
@@ -288,17 +242,19 @@ export default function UpdatePassword({ isOpen, onClose }) {
                 </form>
               </>
             ) : (
-              <div className="text-center">
-                <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-green-500/20 mb-6 animate-scale-check">
+              <div className="text-center py-4">
+                <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-green-500/10 border border-green-500/30 mb-6 animate-scale-check shadow-[0_0_32px_rgba(16,185,129,0.16)]">
                   <CheckCircle2 className="w-10 h-10 text-green-400" />
                 </div>
-                <h2 className="text-2xl font-black text-white mb-3">
+                <p className="mb-3 text-[10px] font-black uppercase tracking-[0.35em] text-primary">Security</p>
+                <h2 className="text-3xl font-black italic tracking-tighter text-white mb-3">
                   Save successful!
                 </h2>
-                <p className="text-gray-400 mb-2">
+                <p className="text-gray-400 font-bold leading-relaxed mb-2">
                   Your password has been successfully changed.
                 </p>
-                <p className="text-sm text-gray-500">
+                <p className="text-xs font-black uppercase tracking-widest text-gray-500 inline-flex items-center justify-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
                   Closing...
                 </p>
               </div>
@@ -317,10 +273,10 @@ export default function UpdatePassword({ isOpen, onClose }) {
         }
 
         @keyframes scale-inKetto {
-          from { opacity: 0; transform: scale(0.72); }
-          to { opacity: 1; transform: scale(0.88); }
+          from { opacity: 0; transform: scale(0.96); }
+          to { opacity: 1; transform: scale(1); }
         }
-        
+
         .animate-scale-inKetto {
           animation: scale-inKetto 0.3s ease-out;
         }
@@ -350,5 +306,47 @@ export default function UpdatePassword({ isOpen, onClose }) {
         }
       `}</style>
     </>
+    ,
+    document.body
+  );
+}
+
+function PasswordInput({ label, value, onChange, visible, onToggle, autoFocus, ...props }) {
+  return (
+    <div>
+      <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 pl-1">
+        {label}
+      </label>
+      <div className="relative">
+        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 z-10">
+          <Lock className="w-5 h-5" />
+        </div>
+        <input
+          type={visible ? 'text' : 'password'}
+          value={value}
+          onChange={onChange}
+          placeholder="••••••••"
+          className="w-full h-12 pl-12 pr-12 rounded-xl bg-white/[0.04] border border-white/10 text-white font-bold placeholder-gray-600 hover:border-white/20 focus:outline-none focus:border-primary/50 focus:bg-white/[0.03] transition-all"
+          autoFocus={autoFocus}
+          {...props}
+        />
+        <button
+          type="button"
+          onClick={onToggle}
+          className="absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 rounded-xl text-gray-400 hover:text-primary transition-colors z-10 cursor-pointer inline-flex items-center justify-center"
+        >
+          {visible ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ValidationRow({ valid, children }) {
+  return (
+    <div className={`flex items-center gap-2 text-xs font-bold transition-all duration-300 ${valid ? 'text-green-400' : 'text-red-400'}`}>
+      {valid ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+      <span>{children}</span>
+    </div>
   );
 }

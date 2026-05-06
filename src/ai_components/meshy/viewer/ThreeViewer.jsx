@@ -7,7 +7,7 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import {
-  syncCamera, buildPlaceholder,
+  syncCamera,
   createSunLight,
   applyLights, applyViewMode, applyWireframeOverlay, applyRigSkeletonOverlay,
   applySegmentHighlight,
@@ -706,9 +706,6 @@ const ThreeViewer = memo(forwardRef(({
       ground.userData.isGround = true;
       scene.add(ground);
 
-      const placeholder = buildPlaceholder(THREE, color);
-      scene.add(placeholder);
-
       const lightGroup = new THREE.Group();
       scene.add(lightGroup);
       const sunLight = createSunLight(THREE, scene);
@@ -738,7 +735,7 @@ const ThreeViewer = memo(forwardRef(({
       _paintCanvas.getContext('2d', { willReadFrequently: true });
 
       S.current = {
-        THREE, scene, camera, renderer, grid, lightGroup, placeholder,
+        THREE, scene, camera, renderer, grid, lightGroup,
         model: null, origMaterials: new Map(), cam,
         sunLight, _camDir: null,
         _wireCache: new Map(), _clayMats: new Map(), _uvMats: new Map(), _segEdgeCache: new Map(),
@@ -1488,7 +1485,7 @@ const ThreeViewer = memo(forwardRef(({
     const { camTarget } = S.current;
 
     if (mode === 'model') {
-      const targetMesh = S.current.model || S.current.placeholder;
+      const targetMesh = S.current.model;
       if (targetMesh) targetMesh.rotation.y += dx * 0.012;
     } else if (mode === 'pan') {
       const spd = S.current.cam.radius * 0.0018;

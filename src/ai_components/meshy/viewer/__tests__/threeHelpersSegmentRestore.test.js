@@ -56,20 +56,10 @@ function firstMaterial(material) {
 }
 
 {
-  const scene = new THREE.Scene();
-  const placeholderMaterial = new THREE.MeshStandardMaterial({
-    color: 0x7c3aed,
-    transparent: false,
-    opacity: 1,
-  });
-  const placeholder = new THREE.Mesh(new THREE.TorusKnotGeometry(0.7, 0.26, 24, 8), placeholderMaterial);
-  scene.add(placeholder);
-
   const state = {
     THREE,
-    scene,
+    scene: new THREE.Scene(),
     model: null,
-    placeholder,
     origMaterials: new Map(),
     _segEdgeCache: new Map(),
     dirtyCount: 0,
@@ -79,17 +69,12 @@ function firstMaterial(material) {
   };
 
   applyViewMode(state, "segment");
+  const dirtyAfterViewMode = state.dirtyCount;
   applySegmentHighlight(state, true, 0x2f8cff);
-  assert.equal(firstMaterial(placeholder.material).transparent, true, "Segment highlight should make placeholder translucent");
-
   applySegmentHighlight(state, false, 0x2f8cff);
-  assert.equal(
-    placeholder.material,
-    placeholderMaterial,
-    "Placeholder should restore its original material after leaving segment view",
-  );
-  assert.equal(firstMaterial(placeholder.material).transparent, false, "Restored placeholder should not remain transparent");
-  assert.equal(firstMaterial(placeholder.material).opacity, 1, "Restored placeholder should recover full opacity");
+
+  assert.equal(state.dirtyCount, dirtyAfterViewMode, "Segment highlight should be a no-op when no real model is mounted");
+  assert.equal(state._segmentMats?.size ?? 0, 0, "No placeholder segment material cache should be created");
 }
 
 console.log("threeHelpers segment restore assertions passed");

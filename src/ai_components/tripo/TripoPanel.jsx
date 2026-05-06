@@ -3,7 +3,9 @@ import React, {
   useRef,
   useCallback,
   useEffect,
+  lazy,
   useMemo,
+  Suspense,
   useContext,
   useReducer,
 } from "react";
@@ -41,23 +43,13 @@ import {
 import StudioLayout, {
   StudioLayoutContext,
 } from "../../components/shared/StudioLayout";
-import ThreeViewer from "../meshy/viewer/ThreeViewer";
-import {
-  setCameraPreset,
-  switchAnimationClip,
-} from "../meshy/viewer/threeHelpers";
 import { IconBtn, Tooltip } from "../meshy/ui/Primitives";
 import LightingControls from "../meshy/viewer/LightingControls";
-import {
-  VIEW_MODES,
-  WireframeControl,
-  RigControl,
-  BgColorPicker,
-  HistoryCard,
-} from "../trellis/.";
+import { VIEW_MODES } from "../trellis/Constants";
+import { WireframeControl } from "../trellis/WireframeControl";
+import { RigControl } from "../trellis/RigControl";
+import { BgColorPicker } from "../trellis/BgColorPicker";
 import ConfirmModal from "../trellis/ConfirmModal";
-import DownloadModal from "../trellis/DownloadModal";
-import Shared3DHistory from "../../components/shared/Shared3DHistory";
 import {
   getAnimById,
   ANIMATION_LIBRARY,
@@ -76,10 +68,6 @@ import {
 } from "./useGenerationPersist";
 
 import { useActiveTasksPoller } from "./useActiveTasksPoller";
-import {
-  checkThumbnailCache,
-  getCachedThumbnail,
-} from "../trellis/Glbthumbnail";
 import { fetchModelData } from "../trellis/utils";
 import {
   checkResolvedHistoryThumbnail,
@@ -118,13 +106,11 @@ import {
   isMultiviewUploadReady,
 } from "./multiviewUtils";
 import {
-  downloadImageHistoryZip,
-  ensureImageHistoryThumb,
   extractTripoPreviewImageUrls,
   getHistoryImageUrls,
   getModelPreviewImageUrl,
   isImageHistoryItem,
-} from "./tripoImageHistoryUtils";
+} from "./tripoImageHistoryLite";
 import { shouldAutoSelectGeneratedHistoryItem } from "./tripoAutoSelectionPolicy";
 import { buildTripoReuseState } from "./tripoReuseState";
 import { resolveViewerModeForModelChange } from "./tripoViewerModeSelection";
@@ -152,6 +138,9 @@ import toast from "react-hot-toast";
 /* ─── constants ─────────────────────────────────────────────────────── */
 const PAGE_SIZE = 10;
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+const ThreeViewer = lazy(() => import("../meshy/viewer/ThreeViewer"));
+const Shared3DHistory = lazy(() => import("../../components/shared/Shared3DHistory"));
+const DownloadModal = lazy(() => import("../trellis/DownloadModal"));
 const POLL_MS = 2500;
 const POLL_MAX = 500;
 const MODEL_PROXY_TERMINAL_STATUSES = new Set([401, 403, 404, 410]);
@@ -170,6 +159,31 @@ function getModelHistoryThumbnailCacheKey(modelUrl) {
   return (
     getHistoryThumbnailCacheKey({ model_url: modelUrl }) || modelUrl || null
   );
+}
+
+async function getCachedThumbnailDeferred(...args) {
+  const { getCachedThumbnail } = await import("../trellis/Glbthumbnail");
+  return getCachedThumbnail(...args);
+}
+
+async function setCameraPresetDeferred(...args) {
+  const { setCameraPreset } = await import("../meshy/viewer/threeHelpers");
+  return setCameraPreset(...args);
+}
+
+async function switchAnimationClipDeferred(...args) {
+  const { switchAnimationClip } = await import("../meshy/viewer/threeHelpers");
+  return switchAnimationClip(...args);
+}
+
+async function ensureImageHistoryThumb(...args) {
+  const { ensureImageHistoryThumb: run } = await import("./tripoImageHistoryUtils");
+  return run(...args);
+}
+
+async function downloadImageHistoryZip(...args) {
+  const { downloadImageHistoryZip: run } = await import("./tripoImageHistoryUtils");
+  return run(...args);
 }
 
 function buildPreviewHistoryFields(previewUrls) {
@@ -2688,8 +2702,6 @@ export default function TripoPanel({
         baseItem?.thumbnail ||
         baseItem?.thumbnail_url ||
         checkResolvedHistoryThumbnail(baseItem) ||
-        checkThumbnailCache(thumbnailCacheKey) ||
-        checkThumbnailCache(baseItem?.model_url) ||
         null,
     };
   }, [
@@ -3996,7 +4008,7 @@ export default function TripoPanel({
             if (sd.modelUrl && blob) {
               try {
                 const buf = await fetch(blob).then((r) => r.arrayBuffer());
-                await getCachedThumbnail(
+                await getCachedThumbnailDeferred(
                   buf,
                   { width: 280, height: 280, resourcePath: sd.modelUrl },
                   getModelHistoryThumbnailCacheKey(sd.modelUrl),
@@ -4057,7 +4069,7 @@ export default function TripoPanel({
             if (rawUrl && blob) {
               try {
                 const buf = await fetch(blob).then((r) => r.arrayBuffer());
-                await getCachedThumbnail(
+                await getCachedThumbnailDeferred(
                   buf,
                   { width: 280, height: 280, resourcePath: rawUrl },
                   getModelHistoryThumbnailCacheKey(rawUrl),
@@ -4150,7 +4162,7 @@ export default function TripoPanel({
             if (rawUrl && blob) {
               try {
                 const buf = await fetch(blob).then((r) => r.arrayBuffer());
-                await getCachedThumbnail(
+                await getCachedThumbnailDeferred(
                   buf,
                   { width: 280, height: 280, resourcePath: rawUrl },
                   getModelHistoryThumbnailCacheKey(rawUrl),
@@ -4503,8 +4515,6 @@ export default function TripoPanel({
           item?.previewThumbnail ||
           item?.thumbnail ||
           item?.thumbnail_url ||
-          checkThumbnailCache(getHistoryThumbnailCacheKey(item)) ||
-          checkThumbnailCache(item?.model_url) ||
           null,
       );
       setSelHistId(item.id);
@@ -5646,7 +5656,7 @@ export default function TripoPanel({
         if (resolvedModelUrl) {
           try {
             const buf = await fetch(blobUrl).then((r) => r.arrayBuffer());
-            await getCachedThumbnail(
+            await getCachedThumbnailDeferred(
               buf,
               { width: 280, height: 280, resourcePath: resolvedModelUrl },
               getModelHistoryThumbnailCacheKey(resolvedModelUrl),
@@ -6143,9 +6153,9 @@ export default function TripoPanel({
     }
   }, [activeTaskId]);
 
-  const camP = useCallback((p) => {
+  const camP = useCallback(async (p) => {
     if (sceneRef.current) {
-      setCameraPreset(sceneRef.current, p);
+      await setCameraPresetDeferred(sceneRef.current, p);
       setAutoSpin(p === "reset");
       sceneRef.current.autoSpin = p === "reset";
     }
@@ -6161,9 +6171,9 @@ export default function TripoPanel({
     setActiveClipIdx(0);
   }, []);
 
-  const handleSwitchClip = useCallback((idx) => {
+  const handleSwitchClip = useCallback(async (idx) => {
     if (sceneRef.current) {
-      switchAnimationClip(sceneRef.current, idx);
+      await switchAnimationClipDeferred(sceneRef.current, idx);
       setActiveClipIdx(idx);
     }
   }, []);
@@ -6415,11 +6425,9 @@ export default function TripoPanel({
               )}
             </div>
             <div className="tp-panel-scroll flex-1 overflow-y-auto tp-scroll">
-              <div
-                className="tp-workflow-page"
-                style={mode !== "generate" ? { display: "none" } : undefined}
-              >
-                <GeneratePanel
+              {mode === "generate" && (
+                <div className="tp-workflow-page">
+                  <GeneratePanel
                   genTab={genTab}
                   setGenTab={setGenTab}
                   modelVer={modelVer}
@@ -6477,13 +6485,12 @@ export default function TripoPanel({
                   onStyleToggle={handleStyleToggle}
                   aiSuggestedNeg={aiSuggestedNeg}
                   setAiSuggestedNeg={setAiSuggestedNeg}
-                />
-              </div>
-              <div
-                className="tp-workflow-page"
-                style={mode !== "views" ? { display: "none" } : undefined}
-              >
-                <MultiviewImagesPanel
+                  />
+                </div>
+              )}
+              {mode === "views" && (
+                <div className="tp-workflow-page">
+                  <MultiviewImagesPanel
                   mode={multiviewImageMode}
                   setMode={setMultiviewImageMode}
                   prompt={prompt}
@@ -6510,13 +6517,12 @@ export default function TripoPanel({
                   editView={multiviewEditView}
                   setEditView={setMultiviewEditView}
                   getIdToken={getIdToken}
-                />
-              </div>
-              <div
-                className="tp-workflow-page"
-                style={mode !== "segment" ? { display: "none" } : undefined}
-              >
-                <Segment
+                  />
+                </div>
+              )}
+              {mode === "segment" && (
+                <div className="tp-workflow-page">
+                  <Segment
                   segSub={segSub}
                   activeTaskId={activeTaskId}
                   isRiggedInput={isRiggedInput}
@@ -6524,13 +6530,12 @@ export default function TripoPanel({
                   isGeneratedInParts={isGeneratedInParts}
                   isFillPartsCompatible={isFillPartsCompatible}
                   color={modeMeta.accent}
-                />
-              </div>
-              <div
-                className="tp-workflow-page"
-                style={mode !== "retopo" ? { display: "none" } : undefined}
-              >
-                <Retopo
+                  />
+                </div>
+              )}
+              {mode === "retopo" && (
+                <div className="tp-workflow-page">
+                  <Retopo
                   quad={quadMesh}
                   setQuad={setQuadMesh}
                   smartLowPoly={smartLowPoly}
@@ -6543,13 +6548,12 @@ export default function TripoPanel({
                   setPivotToBottom={setPivotToBottom}
                   activeTaskId={activeTaskId}
                   color={modeMeta.accent}
-                />
-              </div>
-              <div
-                className="tp-workflow-page"
-                style={mode !== "texture" ? { display: "none" } : undefined}
-              >
-                <Texture
+                  />
+                </div>
+              )}
+              {mode === "texture" && (
+                <div className="tp-workflow-page">
+                  <Texture
                   mode={texSub === "paint" ? "texture_edit" : "texture"}
                   activeTaskId={
                     texSub === "paint"
@@ -6613,13 +6617,12 @@ export default function TripoPanel({
                   onClearPaint={() => sceneRef.current?.clearPaint()}
                   paintModeDisabled={TRIPO_PAINT_MODE_DISABLED}
                   paintModeDisabledMessage={TRIPO_PAINT_MODE_DISABLED_MESSAGE}
-                />
-              </div>
-              <div
-                className="tp-workflow-page"
-                style={mode !== "animate" ? { display: "none" } : undefined}
-              >
-                <Animate
+                  />
+                </div>
+              )}
+              {mode === "animate" && (
+                <div className="tp-workflow-page">
+                  <Animate
                   animId={animId}
                   activeTaskId={activeTaskId}
                   animSearch={animSearch}
@@ -6651,8 +6654,9 @@ export default function TripoPanel({
                   animAnimateInPlace={animAnimateInPlace}
                   setAnimAnimateInPlace={setAnimAnimateInPlace}
                   color={modeMeta.accent}
-                />
-              </div>
+                  />
+                </div>
+              )}
               {mode === "refine" && (
                 <div className="tp-workflow-page">
                   {activeTaskId && (
@@ -7217,41 +7221,43 @@ export default function TripoPanel({
       }
       rightSidebar={
         <div className="h-full flex flex-col bg-[#060410] pt-0">
-          <Shared3DHistory
-            userId={userId}
-            getIdToken={getIdToken}
-            color={color}
-            activeItemId={selHistId}
-            loadingId={loadingId}
-            refreshTrigger={refreshTrigger}
-            optimisticItems={optimisticItems}
-            firestoreCollection="tripo_history"
-            onSelect={selHist}
-            onReuse={reuse}
-            onHistoryLoad={onHistoryLoad}
-            onDownload={async (i) => {
-              if (isImageHistoryItem(i)) {
+          <Suspense fallback={null}>
+            <Shared3DHistory
+              userId={userId}
+              getIdToken={getIdToken}
+              color={color}
+              activeItemId={selHistId}
+              loadingId={loadingId}
+              refreshTrigger={refreshTrigger}
+              optimisticItems={optimisticItems}
+              firestoreCollection="tripo_history"
+              onSelect={selHist}
+              onReuse={reuse}
+              onHistoryLoad={onHistoryLoad}
+              onDownload={async (i) => {
+                if (isImageHistoryItem(i)) {
+                  try {
+                    await downloadImageHistoryZip(
+                      i,
+                      i.name ||
+                        i.prompt ||
+                        `tripo_images_${i.taskId || Date.now()}`,
+                    );
+                  } catch (e) {
+                    alert(e.message);
+                  }
+                  return;
+                }
                 try {
-                  await downloadImageHistoryZip(
-                    i,
-                    i.name ||
-                      i.prompt ||
-                      `tripo_images_${i.taskId || Date.now()}`,
-                  );
+                  const b = await fetchProxy(i.model_url, i.taskId);
+                  setDlItem({ blobUrl: b, item: i });
+                  setDlOpen(true);
                 } catch (e) {
                   alert(e.message);
                 }
-                return;
-              }
-              try {
-                const b = await fetchProxy(i.model_url, i.taskId);
-                setDlItem({ blobUrl: b, item: i });
-                setDlOpen(true);
-              } catch (e) {
-                alert(e.message);
-              }
-            }}
-          />
+              }}
+            />
+          </Suspense>
         </div>
       }
     >
@@ -7506,47 +7512,50 @@ function TripoWorkspaceWrapper({
       {/* viewport main */}
       <div className="flex-1 relative tp-viewport" style={{ minHeight: 0 }}>
         <div className="absolute inset-0">
-          {loadingId === "__url_pending__" && !modelUrl ? (
+          {loadingId === "__url_pending__" && !modelUrl && (
             <div className="absolute inset-0 bg-black" />
-          ) : (
-            <ThreeViewer
-              color={color}
-              viewMode={viewMode}
-              lightMode={lightMode}
-              showGrid={showGrid}
-              modelUrl={modelUrl}
-              onSegmentProcessing={setSegmentProcessing}
-              lightStrength={lStr}
-              lightRotation={lRot}
-              lightElevation={lElev}
-              lightAutoRotate={lAutoR}
-              lightAutoRotateSpeed={lAutoS}
-              dramaticColor={dramC}
-              wireframeOverlay={wireOv}
-              wireOpacity={wireOp}
-              wireHexColor={wireC.replace("#", "0x")}
-              segmentHighlight={segmentHighlight}
-              segmentEdgeColor={0x2f8cff}
-              showRig={showRig && !!riggedId}
-              onRigDetected={onRigDetected}
-              onAnimClipsDetected={onAnimClipsDetected}
-              autoSpin={autoSpin}
-              bgColor={bgColor}
-              gridColor1={gc1}
-              gridColor2={gc2}
-              onSpinStop={() => setAutoSpin(false)}
-              onReady={(s) => {
-                sceneRef.current = s;
-              }}
-              onModelLoadingChange={setViewerLoading}
-              // 3D Paint
-              paintMode={paintMode}
-              paintColor={paintColor}
-              paintSize={paintSize}
-              paintOpacity={paintOpacity}
-              paintHardness={paintHardness}
-              paintCanvasRef={paintCanvasRef}
-            />
+          )}
+          {modelUrl && (
+            <Suspense fallback={null}>
+              <ThreeViewer
+                color={color}
+                viewMode={viewMode}
+                lightMode={lightMode}
+                showGrid={showGrid}
+                modelUrl={modelUrl}
+                onSegmentProcessing={setSegmentProcessing}
+                lightStrength={lStr}
+                lightRotation={lRot}
+                lightElevation={lElev}
+                lightAutoRotate={lAutoR}
+                lightAutoRotateSpeed={lAutoS}
+                dramaticColor={dramC}
+                wireframeOverlay={wireOv}
+                wireOpacity={wireOp}
+                wireHexColor={wireC.replace("#", "0x")}
+                segmentHighlight={segmentHighlight}
+                segmentEdgeColor={0x2f8cff}
+                showRig={showRig && !!riggedId}
+                onRigDetected={onRigDetected}
+                onAnimClipsDetected={onAnimClipsDetected}
+                autoSpin={autoSpin}
+                bgColor={bgColor}
+                gridColor1={gc1}
+                gridColor2={gc2}
+                onSpinStop={() => setAutoSpin(false)}
+                onReady={(s) => {
+                  sceneRef.current = s;
+                }}
+                onModelLoadingChange={setViewerLoading}
+                // 3D Paint
+                paintMode={paintMode}
+                paintColor={paintColor}
+                paintSize={paintSize}
+                paintOpacity={paintOpacity}
+                paintHardness={paintHardness}
+                paintCanvasRef={paintCanvasRef}
+              />
+            </Suspense>
           )}
         </div>
 
@@ -7706,18 +7715,22 @@ function TripoWorkspaceWrapper({
         </div>
       </motion.div>
 
-      <DownloadModal
-        isOpen={dlOpen}
-        onClose={handleDlClose}
-        glbBlobUrl={dlItem ? dlItem.blobUrl : modelUrl}
-        filename={
-          dlItem
-            ? (dlItem.item?.prompt?.slice(0, 30) ?? "tripo_model")
-            : ((viewerH?.prompt || activeH?.prompt)?.slice(0, 30) ??
-              "tripo_model")
-        }
-        color={color}
-      />
+      {dlOpen && (
+        <Suspense fallback={null}>
+          <DownloadModal
+            isOpen={dlOpen}
+            onClose={handleDlClose}
+            glbBlobUrl={dlItem ? dlItem.blobUrl : modelUrl}
+            filename={
+              dlItem
+                ? (dlItem.item?.prompt?.slice(0, 30) ?? "tripo_model")
+                : ((viewerH?.prompt || activeH?.prompt)?.slice(0, 30) ??
+                  "tripo_model")
+            }
+            color={color}
+          />
+        </Suspense>
+      )}
 
       {/* ── FOOTER: Spatial Logic Stream ── */}
       {activeH && !isRunning && (
@@ -7774,8 +7787,6 @@ function SelectedHistoryPreview({
       item?.previewThumbnail ||
       item?.thumbnail ||
       item?.thumbnail_url ||
-      checkThumbnailCache(thumbnailCacheKey) ||
-      checkThumbnailCache(item?.model_url) ||
       null,
   );
   const [imagePopupOpen, setImagePopupOpen] = useState(false);
@@ -7798,8 +7809,6 @@ function SelectedHistoryPreview({
       item?.previewThumbnail ||
       item?.thumbnail ||
       item?.thumbnail_url ||
-      checkThumbnailCache(thumbnailCacheKey) ||
-      checkThumbnailCache(item?.model_url) ||
       null;
 
     if (isImageSet) {
@@ -7827,9 +7836,8 @@ function SelectedHistoryPreview({
       setThumbnail(immediate);
       return undefined;
     }
-    const cached = immediate || checkThumbnailCache(item.model_url) || null;
-    setThumbnail(cached);
-    if (cached) return undefined;
+    setThumbnail(immediate);
+    if (immediate) return undefined;
 
     let cancelled = false;
     const viewerItemMatchesSelectedItem = historyItemsReferToSameTask(
@@ -7837,6 +7845,19 @@ function SelectedHistoryPreview({
       item,
     );
     (async () => {
+      const { checkThumbnailCache, getCachedThumbnail } = await import(
+        "../trellis/Glbthumbnail"
+      );
+      const cached =
+        checkThumbnailCache(thumbnailCacheKey) ||
+        checkThumbnailCache(item.model_url) ||
+        null;
+      if (cancelled) return;
+      if (cached) {
+        setThumbnail(cached);
+        return;
+      }
+
       const taskPreviewUrl = await fetchSelectedHistoryTaskPreviewImageUrl(
         item.taskId,
         getIdToken,

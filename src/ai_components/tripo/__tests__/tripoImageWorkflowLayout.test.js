@@ -130,7 +130,7 @@ assert(
 );
 
 assert(
-  tripoPanelSource.includes("referenceImages: imageReferenceItems.map(toTripoImageRef).filter(Boolean)"),
+  /referenceImages:\s*imageReferenceItems\s*\.map\(toTripoImageRef\)\s*\.filter\(Boolean\)/.test(tripoPanelSource),
   "generate_image submissions should send every ready reference image, not only the first one",
 );
 
