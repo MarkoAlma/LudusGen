@@ -1,4 +1,4 @@
-// Meshy v6 Workspace — Editorial Brutalist Cinematic Desktop
+﻿// Meshy v6 Workspace — Editorial Brutalist Cinematic Desktop
 import React, {
   useState,
   useRef,
@@ -744,8 +744,8 @@ export default function MeshyPanel({ selectedModel, getIdToken, userId, isGlobal
 
           if (!data.success) {
             console.error("[Meshy] poll returned non-success:", data.message);
-            toast.error("Generálási hiba: " + (data.message || "ismeretlen hiba"));
-            if (jobId) markJobError(jobId, data.message || "Ismeretlen hiba");
+            toast.error("Generation error: " + (data.message || "unknown error"));
+            if (jobId) markJobError(jobId, data.message || "Unknown error");
             return;
           }
           
@@ -782,7 +782,7 @@ export default function MeshyPanel({ selectedModel, getIdToken, userId, isGlobal
             if (jobId) markJobDoneAndSeen(jobId, { progress: 100 });
           } else if (data.status === "FAILED" || data.status === "EXPIRED") {
             clearInterval(pollTimerRef.current);
-            const msg = data.task_error?.message ?? "Generálás sikertelen";
+            const msg = data.task_error?.message ?? "Generation failed";
             setErrorMsg(msg);
             if (jobId) markJobError(jobId, msg);
           }
@@ -860,8 +860,8 @@ export default function MeshyPanel({ selectedModel, getIdToken, userId, isGlobal
       startPolling(data.task_id, inputMode === "text" ? "text-to-3d" : "image-to-3d", jobId);
     } catch (err) {
       setGenStatus("failed");
-      setErrorMsg(err.message ?? "Hálózati hiba");
-      markJobError(jobId, err.message ?? "Hálózati hiba");
+      setErrorMsg(err.message ?? "Network error");
+      markJobError(jobId, err.message ?? "Network error");
     }
   }, [genStatus, inputMode, prompt, imageFile, params, authHeaders, startPolling, addJob, markJobError]);
 

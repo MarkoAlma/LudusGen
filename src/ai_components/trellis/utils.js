@@ -130,7 +130,7 @@ export async function fetchGlbAsBlob(modelUrl, getIdToken, taskId = null) {
     try {
       token = getIdToken ? await getIdToken() : '';
     } catch (e) {
-      console.warn('fetchGlbAsBlob: getIdToken hiba:', e?.message ?? e);
+      console.warn('fetchGlbAsBlob: token error:', e?.message ?? e);
     }
     const headers = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -185,7 +185,7 @@ export async function fetchModelData(modelUrl, getIdToken, taskId = null) {
       try {
         token = getIdToken ? await getIdToken() : '';
       } catch (e) {
-        console.warn('fetchModelData: getIdToken hiba:', e?.message ?? e);
+        console.warn('fetchModelData: token error:', e?.message ?? e);
       }
       const headers = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;

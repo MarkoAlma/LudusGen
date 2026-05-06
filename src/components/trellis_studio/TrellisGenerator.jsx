@@ -30,7 +30,7 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
     prompt, setPrompt,
     genStatus, setGenStatus,
     modelUrl, setModelUrl,
-    setErrorMsg,
+    errorMsg, setErrorMsg,
     params, setParams,
     selectedStyle, setSelectedStyle,
     activeItem, setActiveItem,
@@ -217,6 +217,7 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
         ref={workspaceRef}
         modelUrl={modelUrl}
         genStatus={genStatus}
+        errorMsg={errorMsg}
         activeItem={activeItem}
         onDownload={handleDownload}
         onCameraReset={handleCameraReset}

@@ -327,10 +327,40 @@ function cloneSegmentMaterial(THREE, _originalMaterial, tintColor) {
     polygonOffsetUnits: 1,
   });
 
+  segmentMaterial.userData.isSegmentMaterial = true;
   segmentMaterial.toneMapped = true;
   segmentMaterial.needsUpdate = true;
 
   return segmentMaterial;
+}
+
+function disposeSegmentMaterialEntry(matOrMats) {
+  const mats = Array.isArray(matOrMats) ? matOrMats : [matOrMats];
+  mats.forEach((mat) => {
+    if (!mat?.userData?.isSegmentMaterial) return;
+    mat.dispose?.();
+  });
+}
+
+function disposeActiveSegmentMaterials(root) {
+  root?.traverse?.((node) => {
+    if (!node?.isMesh) return;
+    disposeSegmentMaterialEntry(node.material);
+  });
+}
+
+function clearSegmentMaterialCache(s) {
+  s?._segmentMats?.forEach(disposeSegmentMaterialEntry);
+  s?._segmentMats?.clear?.();
+}
+
+function cloneMaterialRef(matOrMats) {
+  return Array.isArray(matOrMats) ? [...matOrMats] : matOrMats;
+}
+
+function isSegmentMaterialEntry(matOrMats) {
+  const mats = Array.isArray(matOrMats) ? matOrMats : [matOrMats];
+  return mats.length > 0 && mats.every((mat) => mat?.userData?.isSegmentMaterial);
 }
 
 export function applyLights(s, mode, color, strength = 1, rotation = 0, dramaticColor = null, viewMode = "normal", elevation = 45) {
@@ -395,11 +425,18 @@ export function applyLights(s, mode, color, strength = 1, rotation = 0, dramatic
 export function applyViewMode(s, mode) {
   const { THREE, scene, origMaterials } = s;
   if (!THREE) return;
-  s._currentViewMode = mode;
+  const requestedMode = mode || 'normal';
+  s._currentViewMode = requestedMode;
+  if (requestedMode !== 'segment') s._lastNonSegmentViewMode = requestedMode;
 
   if (!s._clayMats) s._clayMats = new Map();
   if (!s._uvMats) s._uvMats = new Map();
   if (!s._segmentMats) s._segmentMats = new Map();
+
+  if (requestedMode === 'segment') {
+    s.markDirty?.();
+    return;
+  }
 
   scene.traverse((node) => {
     // Ground: merged here — no second traverse needed
@@ -410,7 +447,7 @@ export function applyViewMode(s, mode) {
     if (!orig) return; // Should have been set in loadGLB
     node.castShadow = true;
 
-    if (mode === 'clay') {
+    if (requestedMode === 'clay') {
       if (!s._clayMats.has(node.uuid)) {
         if (node.geometry && !node.geometry.attributes.normal) node.geometry.computeVertexNormals();
         const buildClay = () => new THREE.MeshStandardMaterial({
@@ -425,10 +462,10 @@ export function applyViewMode(s, mode) {
       }
       node.material = s._clayMats.get(node.uuid);
 
-    } else if (mode === 'normal') {
+    } else if (requestedMode === 'normal') {
       node.material = orig;
 
-    } else if (mode === 'uv') {
+    } else if (requestedMode === 'uv') {
       if (!s._uvMats.has(node.uuid)) {
         const buildBaseColor = (m) => {
           const map = m?.map ?? null;
@@ -995,7 +1032,21 @@ export function applySegmentHighlight(s, show, edgeColor = 0x00ff88, options = {
     // Restore the materials based on the current view mode (Clay, UV, or Normal)
     // instead of always forcing the original textured materials.
     const currentMode = s._currentViewMode || 'normal';
-    applyViewMode(s, currentMode);
+    const restoreMode = currentMode === 'segment'
+      ? (s._lastNonSegmentViewMode || 'normal')
+      : currentMode;
+    disposeActiveSegmentMaterials(root);
+    clearSegmentMaterialCache(s);
+    if (s._segOrigMats?.size) {
+      root.traverse((node) => {
+        if (!node?.isMesh) return;
+        const cachedOriginal = s._segOrigMats.get(node.uuid);
+        if (!cachedOriginal) return;
+        node.material = cloneMaterialRef(cachedOriginal);
+      });
+      s._segOrigMats.clear();
+    }
+    applyViewMode(s, restoreMode);
     onComplete?.();
     return;
   }
@@ -1043,6 +1094,16 @@ export function applySegmentHighlight(s, show, edgeColor = 0x00ff88, options = {
   };
 
   const applyMaterialToMesh = (mesh, index = 0) => {
+    if (!s._segOrigMats) s._segOrigMats = new Map();
+    if (!s._segOrigMats.has(mesh.uuid)) {
+      const fallbackOriginal = s.origMaterials?.get(mesh.uuid);
+      const currentMaterial = mesh.material;
+      const sourceMaterial = isSegmentMaterialEntry(currentMaterial) && fallbackOriginal
+        ? fallbackOriginal
+        : currentMaterial;
+      s._segOrigMats.set(mesh.uuid, cloneMaterialRef(sourceMaterial));
+    }
+
     // Tripo models often group many segments into a single mesh with multiple material slots
     // or multiple geometry groups. We must ensure each part gets its own color.
 

@@ -7,7 +7,7 @@ const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 /**
  * Build auth headers from a Firebase ID token getter.
- * @param {(() => Promise<string>) | string} getIdTokenOrToken - async function that returns a Firebase ID token, or a raw token string
+ * @param {(() => Promise<string>) | string} getIdTokenOrToken
  * @returns {Promise<Record<string, string>>}
  */
 export async function authHeaders(getIdTokenOrToken) {
@@ -19,7 +19,6 @@ export async function authHeaders(getIdTokenOrToken) {
     Authorization: `Bearer ${token}`,
   };
 }
-
 
 /**
  * Generic POST helper with JSON body and auth.
@@ -38,7 +37,7 @@ export async function post(endpoint, body, getIdTokenOrToken) {
   });
   if (!res.ok) {
     let errMsg = `HTTP ${res.status}`;
-    try { const j = await res.json(); errMsg = j.message || errMsg; } catch { }
+    try { const j = await res.json(); errMsg = j.message || errMsg; } catch { /* keep HTTP fallback */ }
     throw new Error(errMsg);
   }
   return res.json();
@@ -56,7 +55,7 @@ export async function get(endpoint, getIdTokenOrToken) {
   const res = await fetch(url, { headers });
   if (!res.ok) {
     let errMsg = `HTTP ${res.status}`;
-    try { const j = await res.json(); errMsg = j.message || errMsg; } catch { }
+    try { const j = await res.json(); errMsg = j.message || errMsg; } catch { /* keep HTTP fallback */ }
     throw new Error(errMsg);
   }
   return res.json();
@@ -74,7 +73,7 @@ export async function del(endpoint, getIdTokenOrToken) {
   const res = await fetch(url, { method: 'DELETE', headers });
   if (!res.ok) {
     let errMsg = `HTTP ${res.status}`;
-    try { const j = await res.json(); errMsg = j.message || errMsg; } catch { }
+    try { const j = await res.json(); errMsg = j.message || errMsg; } catch { /* keep HTTP fallback */ }
     throw new Error(errMsg);
   }
   return res.json();
@@ -99,6 +98,11 @@ export const ENDPOINTS = {
   GENERATE_TTS: '/api/generate-tts',
   GENERATE_MUSIC: '/api/generate-music',
   TRELLIS: '/api/trellis',
+  SPRITE_GENERATE: '/api/sprite/generate',
+  SPRITE_JOB_CREATE: '/api/sprite/jobs',
+  SPRITE_JOB_STATUS: (jobId) => `/api/sprite/jobs/${encodeURIComponent(jobId)}`,
+  SPRITE_CAPABILITIES: '/api/sprite/capabilities',
+  SPRITE_SHEET: '/api/sprite-sheet',
 
   // Tripo
   TRIPO_TASK: '/api/tripo/task',
@@ -186,7 +190,7 @@ export async function uploadTripoImage(file, getIdTokenOrToken) {
  * @param {string} params.userPrompt - user message content
  * @param {number} [params.temperature=0.4]
  * @param {number} [params.top_p=0.9]
- * @param {number} [params.max_tokens=10000]
+ * @param {number} [params.max_tokens=1000]
  * @param {string} [params.model='openai/gpt-oss-120b']
  * @param {string} [params.provider='groq']
  * @param {(() => Promise<string>) | string} params.getIdTokenOrToken
@@ -220,11 +224,11 @@ export async function enhancePrompt({
   });
   if (!res.ok) {
     let errMsg = `HTTP ${res.status}`;
-    try { const j = await res.json(); errMsg = j.message || errMsg; } catch { }
+    try { const j = await res.json(); errMsg = j.message || errMsg; } catch { /* keep HTTP fallback */ }
     throw new Error(errMsg);
   }
   const json = await res.json();
-  if (!json.success) throw new Error(json.message || 'API hiba');
+  if (!json.success) throw new Error(json.message || 'API error');
   return (json.content || '').trim();
 }
 

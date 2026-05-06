@@ -9,6 +9,7 @@ import AudioPanel from "./AudioPanel";
 // import MeshyStudio from "./meshy/Meshy";
 import TrellisPanel from "./trellis/TrellisPanel";
 import TripoPanel from "./tripo/TripoPanel";
+import SpriteSheetPanel from "./sprite/SpriteSheetPanel";
 import { MyUserContext } from "../context/MyUserProvider";
 import { useStudioPanels } from "../context/StudioPanelContext";
 import AiStudioSidebar from "../components/chat/AiStudioSidebar";
@@ -28,6 +29,7 @@ const PANEL_TYPE_TO_TAB = {
   image: 'image',
   audio: 'audio',
   music: 'music',
+  sprite: '2d',
 };
 
 export default function AIChat({ user, getIdToken }) {
@@ -38,6 +40,7 @@ export default function AIChat({ user, getIdToken }) {
     if (model.panelType === "image") return "image";
     if (model.panelType === "audio") return "audio";
     if (["trellis", "tripo"].includes(model.panelType)) return "3d";
+    if (model.panelType === "sprite") return "2d";
     return "chat";
   }, []);
 
@@ -46,6 +49,7 @@ export default function AIChat({ user, getIdToken }) {
     return ALL_MODELS.find(m => {
       if (tab === "image") return m.panelType === "image";
       if (tab === "3d") return ["trellis", "tripo"].includes(m.panelType);
+      if (tab === "2d") return m.panelType === "sprite";
       return m.panelType === "chat";
     }) || ALL_MODELS[0];
   }, []);
@@ -366,12 +370,15 @@ export default function AIChat({ user, getIdToken }) {
         return <TrellisPanel {...props} />;
       case "tripo":
         return <TripoPanel {...props} />;
+      case "sprite":
+        return <SpriteSheetPanel {...props} />;
       default:
         return <ChatPanel {...props} />;
     }
   };
 
   const is3D = ["trellis", "tripo"].includes(selectedModel?.panelType);
+  const is2D = selectedModel?.panelType === "sprite";
 
   return (
     <div className="flex w-full h-full bg-[#0a0a0f] overflow-hidden relative z-10 flex-1">
