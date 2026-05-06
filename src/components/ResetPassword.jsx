@@ -286,7 +286,7 @@ export default function ResetPassword() {
         </div>
       </div>
 
-      <style jsx>{`
+      <style>{`
         @keyframes scale-check {
           0%, 100% { transform: scale(1); }
           50% { transform: scale(1.2); }

@@ -26,6 +26,8 @@ export default function StudioLayout({
   leftSecondaryWidth = 392,
   leftSecondaryClosedWidth = 0,
   rightWidth = 320,
+  onRightToggle,
+  mobilePanelControlsTop = 'calc(env(safe-area-inset-top, 0px) + 10px)',
   onOffsetChange,
   overlay = false,
   accentColor = '#8b5cf6',
@@ -149,7 +151,13 @@ export default function StudioLayout({
   // ── Toggle handlers ──────────────────────────────────────────────────────
   const handleToggleL1 = () => effSetL1?.(!effL1);
   const handleToggleL2 = () => effSetL2?.(!resolvedL2Open);
-  const handleToggleR  = () => effSetR?.(!effR);
+  const handleToggleR  = () => {
+    if (onRightToggle) {
+      onRightToggle(() => effSetR?.(!effR), { isOpen: effR });
+      return;
+    }
+    effSetR?.(!effR);
+  };
 
   // ── Mobile close handler ─────────────────────────────────────────────────
   const handleMobileClose = (panelId) => {
@@ -336,7 +344,11 @@ export default function StudioLayout({
           {children}
         </motion.div>
 
-        <MobilePanelControls color={accentColor} panels={mobilePanels} />
+        <MobilePanelControls
+          color={accentColor}
+          panels={mobilePanels}
+          topOffset={mobilePanelControlsTop}
+        />
 
         {/* ── Toggle buttons (Desktop) ────────────────────────────────── */}
         {!isMobile && (

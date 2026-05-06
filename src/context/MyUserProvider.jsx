@@ -105,7 +105,13 @@ useEffect(() => {
   const fetch2FAStatus = async (currentUser) => {
     try {
       setLoading2FA(true);
-      const token = await currentUser.getIdToken();
+      const firebaseUser =
+        typeof currentUser?.getIdToken === "function" ? currentUser : auth.currentUser;
+      if (!firebaseUser) {
+        setIs2FAEnabled(false);
+        return;
+      }
+      const token = await firebaseUser.getIdToken();
 
       const response = await axios.get(`${API_BASE}/api/check-2fa-status`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -125,8 +131,8 @@ useEffect(() => {
 
   // Refresh 2FA status
   const refresh2FAStatus = async () => {
-    if (user) {
-      await fetch2FAStatus(user);
+    if (auth.currentUser || user) {
+      await fetch2FAStatus(auth.currentUser);
     }
   };
 

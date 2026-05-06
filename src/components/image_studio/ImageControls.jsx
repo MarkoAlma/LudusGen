@@ -5,6 +5,7 @@ import Enhancer from '../../ai_components/Enhancer';
 import { ALL_MODELS } from '../../ai_components/models';
 import { createPortal } from 'react-dom';
 import { API_BASE } from '../../api/client';
+import ServiceUnavailableNotice from '../shared/ServiceUnavailableNotice';
 
 const MODEL_LIMIT_LABEL = "Global limit";
 
@@ -225,6 +226,8 @@ export default function ImageControls({
   promptExtend, setPromptExtend,
   inputImages, setInputImages,
   isGenerating,
+  generationDisabled = false,
+  generationDisabledMessage = '',
   onGenerate,
   fluxSizeIdx, setFluxSizeIdx,
   showAdvanced, setShowAdvanced,
@@ -306,6 +309,8 @@ export default function ImageControls({
   const nvidiaType = isNvidia ? getNvidiaType(apiId) : null;
   const isFlux = nvidiaType === "flux";
   const isSD3 = nvidiaType === "sd3";
+  const generateDisabled = isGenerating || isEnhancerBusy || !prompt.trim() || generationDisabled;
+  const generateReady = prompt.trim() && !isEnhancerBusy && !generationDisabled;
 
   const currentRatio = isFlux ? FLUX_SIZES[fluxSizeIdx] : aspectRatio;
 
@@ -719,14 +724,19 @@ export default function ImageControls({
 
       {/* Generation Bar */}
         <div className="mt-auto p-4 sm:p-6 bg-white/[0.02] border-t border-white/5 backdrop-blur-3xl relative z-20 shadow-[0_-20px_40px_rgba(0,0,0,0.3)]">
-        <button
+        {generationDisabled && generationDisabledMessage ? (
+          <ServiceUnavailableNotice message={generationDisabledMessage} className="mb-3" />
+        ) : null}
+        <motion.button
+          whileTap={{ scale: 0.97 }}
           onClick={onGenerate}
-          disabled={isGenerating || isEnhancerBusy || !prompt.trim()}
+          disabled={generateDisabled}
+          title={generationDisabled ? generationDisabledMessage : undefined}
           className="w-full py-4 rounded-[1.2rem] font-black text-sm uppercase tracking-[0.3em] flex items-center justify-center gap-3 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-20 disabled:grayscale shadow-2xl relative overflow-hidden group/btn"
           style={{
-            backgroundColor: prompt.trim() && !isEnhancerBusy ? color : '#ffffff',
-            color: prompt.trim() && !isEnhancerBusy ? '#ffffff' : '#000000',
-            boxShadow: prompt.trim() && !isEnhancerBusy ? `0 10px 30px ${color}30` : 'none'
+            backgroundColor: generateReady ? color : '#ffffff',
+            color: generateReady ? '#ffffff' : '#000000',
+            boxShadow: generateReady ? `0 10px 30px ${color}30` : 'none'
           }}
         >
           <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent opacity-0 group-hover/btn:opacity-100 transition-opacity" />
@@ -749,7 +759,7 @@ export default function ImageControls({
               <span>Create image</span> <Zap className="w-4 h-4 fill-current" />
             </>
           )}
-        </button>
+        </motion.button>
       </div>
     </div>
   );

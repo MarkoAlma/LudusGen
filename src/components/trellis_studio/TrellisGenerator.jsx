@@ -6,8 +6,11 @@ import TrellisControls from './TrellisControls';
 import TrellisWorkspace from './TrellisWorkspace';
 import StudioLayout from '../shared/StudioLayout';
 import { useStudioPanels } from '../../context/StudioPanelContext';
+import { API_BASE } from '../../api/client';
 
 const Shared3DHistory = lazy(() => import('../shared/Shared3DHistory'));
+const TRELLIS_AVAILABILITY_ENDPOINT = '/api/trellis/availability';
+const TRELLIS_UNAVAILABLE_MESSAGE = 'Service temporarily unavailable';
 
 export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, toggleGlobalSidebar, globalSidebar }) {
   const { registerPanel, unregisterPanel } = useStudioPanels();
@@ -53,6 +56,12 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [offsets, setOffsets] = useState({ left: 320, right: 280 });
   const [historyItems, setHistoryItems] = useState([]);
+  const [trellisAvailability, setTrellisAvailability] = useState({
+    loading: true,
+    available: false,
+    message: TRELLIS_UNAVAILABLE_MESSAGE,
+    code: 'TRELLIS_API_UNAVAILABLE',
+  });
   const selectedHistoryBlobRef = useRef(null);
 
   const defaultHistoryTab = useMemo(() => tripoTaskIdParam ? 'tripo' : 'trellis', [tripoTaskIdParam]);
@@ -120,9 +129,59 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
     void handleHistorySelect(item);
   }, [activeItem?.taskId, handleHistorySelect, historyItems, tripoTaskIdParam]);
 
+  const refreshTrellisAvailability = useCallback(async () => {
+    if (!getIdToken) {
+      setTrellisAvailability({
+        loading: false,
+        available: false,
+        message: TRELLIS_UNAVAILABLE_MESSAGE,
+        code: 'TRELLIS_API_UNAVAILABLE',
+      });
+      return;
+    }
+
+    try {
+      const token = await getIdToken();
+      const res = await fetch(`${API_BASE}${TRELLIS_AVAILABILITY_ENDPOINT}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      const available = res.ok && data.available === true;
+      setTrellisAvailability({
+        loading: false,
+        available,
+        message: available ? '' : (data.message || TRELLIS_UNAVAILABLE_MESSAGE),
+        code: data.code || (available ? null : 'TRELLIS_API_UNAVAILABLE'),
+        used: data.used,
+        limit: data.limit,
+        remaining: data.remaining,
+        resetsAt: data.resetsAt,
+      });
+    } catch (err) {
+      console.warn('Trellis availability check failed:', err);
+      setTrellisAvailability({
+        loading: false,
+        available: false,
+        message: TRELLIS_UNAVAILABLE_MESSAGE,
+        code: 'TRELLIS_API_UNAVAILABLE',
+      });
+    }
+  }, [getIdToken]);
+
+  useEffect(() => {
+    refreshTrellisAvailability();
+    const id = window.setInterval(refreshTrellisAvailability, 60_000);
+    return () => window.clearInterval(id);
+  }, [refreshTrellisAvailability]);
+
   const handleGenerateWrap = async () => {
+    if (!trellisAvailability.available) {
+      setErrorMsg(trellisAvailability.message || TRELLIS_UNAVAILABLE_MESSAGE);
+      return;
+    }
     revokeSelectedHistoryBlob();
     await handleGenerate();
+    await refreshTrellisAvailability();
     setRefreshTrigger(p => p + 1);
   };
 
@@ -180,6 +239,7 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
               setParams={setParams}
               onGenerate={handleGenerateWrap}
               isRunning={genStatus === 'pending'}
+              disabledReason={trellisAvailability.available ? '' : trellisAvailability.message}
               enhancing={enhancing}
               enhanceError={enhanceError}
               onEnhance={handleEnhance}
