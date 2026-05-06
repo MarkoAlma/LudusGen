@@ -58,7 +58,8 @@ export default function AiStudioSidebar({
   isImageGallery,
   activeChatSessionId,
   activeMediaJob,
-  activePanelType
+  activePanelType,
+  onPreloadModel,
 }) {
   const selectedModel = getModel(selectedAI);
   const { user, setShowCreditTopup } = useContext(MyUserContext);
@@ -70,6 +71,14 @@ export default function AiStudioSidebar({
   const currentBg = CATEGORY_BGS[currentGroupId] || bgChat;
   const handleJobOpen = (job) => {
     if (onOpenJob) onOpenJob(job);
+  };
+  const preloadModel = (modelId) => {
+    if (onPreloadModel) onPreloadModel(modelId);
+  };
+  const preloadGroup = (group) => {
+    group.categories.forEach((cat) => {
+      cat.models.forEach((model) => preloadModel(model.id));
+    });
   };
 
   return (
@@ -251,6 +260,8 @@ export default function AiStudioSidebar({
               {/* Group Header */}
               {!isCodeGroup ? (
                 <button
+                  onPointerEnter={() => preloadGroup(group)}
+                  onFocus={() => preloadGroup(group)}
                   onClick={() => toggleGroup(group.id)}
                   className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl transition-all duration-300 group ${isOpen
                     ? 'bg-white/[0.04] border border-white/10'
@@ -274,6 +285,14 @@ export default function AiStudioSidebar({
               ) : (
                 /* Code group: clickable header, navigates to code panel */
                 <button
+                  onPointerEnter={() => {
+                    const firstCodeModel = group.categories[0]?.models[0];
+                    if (firstCodeModel) preloadModel(firstCodeModel.id);
+                  }}
+                  onFocus={() => {
+                    const firstCodeModel = group.categories[0]?.models[0];
+                    if (firstCodeModel) preloadModel(firstCodeModel.id);
+                  }}
                   onClick={() => {
                     const firstCodeModel = group.categories[0]?.models[0];
                     if (firstCodeModel) handleSelectModel(firstCodeModel.id);
@@ -339,6 +358,8 @@ export default function AiStudioSidebar({
                         return (
                           <button
                             key={item.label}
+                            onPointerEnter={() => item.models.forEach((model) => preloadModel(model.id))}
+                            onFocus={() => item.models.forEach((model) => preloadModel(model.id))}
                             onClick={() => {
                               const targetId = item.getRestoredId();
                               if (targetId) handleSelectModel(targetId);
@@ -410,6 +431,8 @@ export default function AiStudioSidebar({
                         return (
                           <button
                             key={item.label}
+                            onPointerEnter={() => item.models.forEach((model) => preloadModel(model.id))}
+                            onFocus={() => item.models.forEach((model) => preloadModel(model.id))}
                             onClick={() => {
                               const targetId = item.getRestoredId();
                               if (targetId) handleSelectModel(targetId);
@@ -465,6 +488,8 @@ export default function AiStudioSidebar({
                               return (
                                 <button
                                   key={model.id}
+                                  onPointerEnter={() => preloadModel(model.id)}
+                                  onFocus={() => preloadModel(model.id)}
                                   onClick={() => handleSelectModel(model.id)}
                                   className="w-full relative rounded-2xl border border-white/10 overflow-hidden transition-all duration-300 group/item"
                                   style={{ background: 'rgba(255,255,255,0.06)' }}
@@ -487,6 +512,8 @@ export default function AiStudioSidebar({
                             return (
                               <button
                                 key={model.id}
+                                onPointerEnter={() => preloadModel(model.id)}
+                                onFocus={() => preloadModel(model.id)}
                                 onClick={() => handleSelectModel(model.id)}
                                 className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl transition-all duration-300 group/item"
                               >

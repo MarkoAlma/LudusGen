@@ -11,15 +11,21 @@ export default function AppLayout({ children, hideNav = false, hideFooter = fals
   const isHome = location.pathname === '/';
   const isForum = location.pathname.startsWith('/forum');
   const isMarketplace = location.pathname.startsWith('/marketplace');
+  const isAccountPage =
+    location.pathname.startsWith('/profile') ||
+    location.pathname.startsWith('/settings');
+  const isAuthUtility =
+    location.pathname.startsWith('/reset-password') ||
+    location.pathname.startsWith('/verify-email');
 
   return (
     <>
-      {!isForum && <Background />}
+      {!isForum && !isAuthUtility && !isAccountPage && <Background />}
       {!hideNav && <Navbar />}
       <main className={`relative z-10 ${
         isChat 
           ? 'h-screen flex flex-col overflow-hidden' 
-          : `min-h-screen ${isHome || isMarketplace ? '' : 'pt-20 md:pt-24'}`
+          : `min-h-screen ${isHome || isMarketplace || isAuthUtility ? '' : 'pt-20 md:pt-24'}`
       }`}>
         {isChat ? (
           <div className="flex-1 min-h-0 w-full relative flex flex-col">
@@ -27,7 +33,7 @@ export default function AppLayout({ children, hideNav = false, hideFooter = fals
           </div>
         ) : children}
       </main>
-      {!isChat && !hideFooter && <Footer />}
+      {!isChat && !hideFooter && !isAuthUtility && <Footer />}
     </>
   );
 }

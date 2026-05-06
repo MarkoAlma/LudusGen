@@ -37,7 +37,7 @@ assert(
   "selected preview should update when the right history card resolves its thumbnail later",
 );
 assert(
-  selectedItemBlock.includes("historyItemsReferToSameTask(baseItem, selectedBaseItem)"),
+  /historyItemsReferToSameTask\(\s*baseItem,\s*selectedBaseItem,?\s*\)/.test(selectedItemBlock),
   "selected preview should only reuse the selected thumbnail when it belongs to the displayed item",
 );
 assert(

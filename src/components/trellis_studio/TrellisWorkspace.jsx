@@ -1,4 +1,4 @@
-import React, { useState, useRef, useContext, useCallback, forwardRef, useImperativeHandle } from 'react';
+import React, { lazy, Suspense, useState, useRef, useContext, useCallback, forwardRef, useImperativeHandle } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Box, Download, Camera, RotateCcw, Sparkles,
@@ -6,13 +6,14 @@ import {
 } from 'lucide-react';
 
 import { StudioLayoutContext } from '../shared/StudioLayout';
-import ThreeViewer from '../../ai_components/meshy/viewer/ThreeViewer';
 import { setCameraPreset } from '../../ai_components/meshy/viewer/threeHelpers';
 import { IconBtn, Tooltip } from '../../ai_components/meshy/ui/Primitives';
 import LightingControls from '../../ai_components/meshy/viewer/LightingControls';
 import {
   VIEW_MODES, WireframeControl, BgColorPicker
 } from '../../ai_components/trellis';
+
+const ThreeViewer = lazy(() => import('../../ai_components/meshy/viewer/ThreeViewer'));
 
 // Animated progress bar
 const PBar = ({ value }) => (
@@ -48,7 +49,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
   onDownload,
 }, ref) {
 
-  const [viewMode, setViewMode] = useState("clay");
+  const [viewMode, setViewMode] = useState("uv");
   const [showGrid, setShowGrid] = useState(true);
   const [bgColor, setBgColor] = useState("grayish");
 
@@ -256,30 +257,34 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
           </div>
         )}
 
-        <div className="absolute inset-0">
-          <ThreeViewer
-            modelUrl={modelUrl}
-            viewMode={viewMode}
-            lightMode={lightMode}
-            showGrid={showGrid}
-            bgColor={bgColor}
-            lightStrength={lStr}
-            lightRotation={lRot}
-            lightElevation={lElev}
-            lightAutoRotate={lAutoR}
-            lightAutoRotateSpeed={lAutoS}
-            dramaticColor={dramC}
-            wireframeOverlay={wireOv}
-            wireOpacity={wireOp}
-            wireHexColor={wireHex}
-            autoSpin={autoSpin}
-            gridColor1={gc1}
-            gridColor2={gc2}
-            onSpinStop={() => setAutoSpin(false)}
-            onReady={(s) => { sceneRef.current = s; }}
-            color={color}
-          />
-        </div>
+        {modelUrl && (
+          <div className="absolute inset-0">
+            <Suspense fallback={null}>
+              <ThreeViewer
+                modelUrl={modelUrl}
+                viewMode={viewMode}
+                lightMode={lightMode}
+                showGrid={showGrid}
+                bgColor={bgColor}
+                lightStrength={lStr}
+                lightRotation={lRot}
+                lightElevation={lElev}
+                lightAutoRotate={lAutoR}
+                lightAutoRotateSpeed={lAutoS}
+                dramaticColor={dramC}
+                wireframeOverlay={wireOv}
+                wireOpacity={wireOp}
+                wireHexColor={wireHex}
+                autoSpin={autoSpin}
+                gridColor1={gc1}
+                gridColor2={gc2}
+                onSpinStop={() => setAutoSpin(false)}
+                onReady={(s) => { sceneRef.current = s; }}
+                color={color}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* ── BOTTOM HUD ── */}
         <div className="absolute inset-x-2 bottom-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] sm:bottom-8 flex items-center justify-center gap-3 z-40">

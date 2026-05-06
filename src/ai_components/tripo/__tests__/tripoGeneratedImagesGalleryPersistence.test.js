@@ -18,7 +18,7 @@ assert(
 );
 
 assert(
-  tripoPanel.includes("operation: 'tripo_3d_image'"),
+  /operation:\s*["']tripo_3d_image["']/.test(tripoPanel),
   "Tripo gallery imports should be tagged so image gallery items remain traceable",
 );
 

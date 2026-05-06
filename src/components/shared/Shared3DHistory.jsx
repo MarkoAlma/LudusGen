@@ -8,10 +8,9 @@ import { collection, query, where, orderBy, getDocs, limit, startAfter, onSnapsh
 import { db } from '../../firebase/firebaseApp';
 import HistoryCard from '../../ai_components/shared/HistoryCard';
 import { getItemTs } from '../../ai_components/trellis/utils';
-import { checkThumbnailCache } from '../../ai_components/trellis/Glbthumbnail';
 import { getHistoryThumbnailCacheKey } from '../../ai_components/shared/historyThumbnailCache';
 import { Tooltip } from '../../ai_components/meshy/ui/Primitives';
-import { getHistoryImageUrls, getModelPreviewImageUrl, isImageHistoryItem } from '../../ai_components/tripo/tripoImageHistoryUtils';
+import { getHistoryImageUrls, getModelPreviewImageUrl, isImageHistoryItem } from '../../ai_components/tripo/tripoImageHistoryLite';
 import { resolveHistoryCollectionForTab } from './historyCollectionMap';
 import toast from 'react-hot-toast';
 import './Shared3DHistory.css';
@@ -19,6 +18,12 @@ import './Shared3DHistory.css';
 const PAGE_SIZE = 15;
 const HISTORY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+
+async function checkThumbnailCacheDeferred(key) {
+  if (!key) return null;
+  const { checkThumbnailCache } = await import('../../ai_components/trellis/Glbthumbnail');
+  return checkThumbnailCache(key);
+}
 
 /* ─── Type color map ────────────────────────────────────────────────────── */
 const TYPE_COLORS = {
@@ -402,12 +407,14 @@ export default function Shared3DHistory({
     return false;
   }), [enrichedHistory, histQ, activeTab, subTab]);
 
-  const handleSelect = useCallback((item) => {
+  const handleSelect = useCallback(async (item) => {
     if (!onSelect) return;
+    const cachedThumbnail =
+      (await checkThumbnailCacheDeferred(getHistoryThumbnailCacheKey(item))) ||
+      (await checkThumbnailCacheDeferred(item?.model_url));
     const previewThumbnail =
       getModelPreviewImageUrl(item)
-      || checkThumbnailCache(getHistoryThumbnailCacheKey(item))
-      || checkThumbnailCache(item?.model_url)
+      || cachedThumbnail
       || item?.thumbnail
       || item?.thumbnail_url
       || null;
