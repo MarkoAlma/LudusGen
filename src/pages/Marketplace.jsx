@@ -47,6 +47,7 @@ import {
 } from '../ai_components/tripo/tripoImageHistoryUtils';
 import MarketplaceBg from '../assets/marketplace_bg.png';
 import { REPORT_REASONS, submitContentReport } from '../utils/reports';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 
 const TYPE_TABS = [
   { id: 'all', label: 'All', icon: Sparkles },
@@ -78,6 +79,8 @@ const TRIPO_OPTIONS = [
 const MotionButton = motion.button;
 const MotionDiv = motion.div;
 const MARKETPLACE_PAGE_SIZE = 32;
+const STABLE_MOBILE_MODAL_QUERY = '(hover: none), (pointer: coarse), (max-width: 767px)';
+const MOBILE_MODAL_TRANSITION = { duration: 0.16, ease: [0.22, 1, 0.36, 1] };
 
 function formatCredits(value) {
   const amount = Number(value || 0);
@@ -916,6 +919,14 @@ function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDe
     };
   }, [isOpen]);
 
+  const stableMobileModal = useMediaQuery(STABLE_MOBILE_MODAL_QUERY);
+  const panelInitial = stableMobileModal ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 40 };
+  const panelAnimate = stableMobileModal ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 };
+  const panelExit = stableMobileModal ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 40 };
+  const panelTransition = stableMobileModal
+    ? MOBILE_MODAL_TRANSITION
+    : { type: 'spring', damping: 25, stiffness: 300 };
+
   if (!asset) return null;
   const isOwner = user?.uid === asset.ownerId;
   const canDownload = asset.owned || isOwner;
@@ -924,20 +935,20 @@ function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDe
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center overflow-x-hidden px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-[calc(env(safe-area-inset-top,0px)+4.25rem)] sm:p-4">
+        <div className="marketplace-modal-shell fixed inset-0 z-[1000] flex items-center justify-center overflow-x-hidden px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-[calc(env(safe-area-inset-top,0px)+4.25rem)] sm:p-4">
           <MotionDiv
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/80 backdrop-blur-2xl"
+            className="marketplace-modal-backdrop absolute inset-0 bg-black/80 backdrop-blur-2xl"
             onClick={onClose}
           />
           <MotionDiv
-            initial={{ opacity: 0, scale: 0.9, y: 40 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 40 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="glass-panel relative max-h-[calc(100svh-5.25rem)] w-[calc(100vw-1.5rem)] max-w-5xl overflow-x-hidden overflow-y-auto overscroll-contain shadow-[0_40px_100px_rgba(0,0,0,0.8)] sm:w-full lg:max-h-[95vh] lg:overflow-hidden"
+            initial={panelInitial}
+            animate={panelAnimate}
+            exit={panelExit}
+            transition={panelTransition}
+            className="marketplace-modal-panel glass-panel relative max-h-[calc(100svh-5.25rem)] w-[calc(100vw-1.5rem)] max-w-5xl overflow-x-hidden overflow-y-auto overscroll-contain shadow-[0_40px_100px_rgba(0,0,0,0.8)] sm:w-full lg:max-h-[95vh] lg:overflow-hidden"
           >
             {/* Modal Header/Close */}
             <div className="absolute right-3 top-3 z-20 sm:right-6 sm:top-6">
@@ -945,7 +956,7 @@ function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDe
                 whileHover={{ scale: 1.1, rotate: 90 }}
                 whileTap={{ scale: 0.9 }}
                 onClick={onClose}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black/60 text-white/75 backdrop-blur-md transition-colors hover:bg-white/10 hover:text-white sm:h-12 sm:w-12 sm:rounded-2xl"
+                className="marketplace-modal-ui flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black/60 text-white/75 backdrop-blur-md transition-colors hover:bg-white/10 hover:text-white sm:h-12 sm:w-12 sm:rounded-2xl"
               >
                 <X className="h-5 w-5 sm:h-6 sm:w-6" />
               </motion.button>
@@ -954,9 +965,9 @@ function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDe
             <div className="grid min-w-0 lg:h-full lg:max-h-[95vh] lg:grid-cols-[1fr_400px]">
               {/* Left Side: Preview */}
               <div className="relative flex min-h-0 min-w-0 items-center justify-center bg-black/40 p-3 sm:p-5 lg:p-8">
-                <div className="absolute inset-0 overflow-hidden">
-                   <div className="absolute -top-1/4 -left-1/4 w-full h-full bg-primary/10 blur-[120px] animate-pulse" />
-                   <div className="absolute -bottom-1/4 -right-1/4 w-full h-full bg-secondary/10 blur-[120px] animate-pulse" />
+                <div className="marketplace-modal-ambient absolute inset-0 overflow-hidden">
+                   <div className="marketplace-modal-glow absolute -top-1/4 -left-1/4 w-full h-full bg-primary/10 blur-[120px] animate-pulse" />
+                   <div className="marketplace-modal-glow absolute -bottom-1/4 -right-1/4 w-full h-full bg-secondary/10 blur-[120px] animate-pulse" />
                 </div>
                 <div className="relative z-10 min-w-0 w-full">
                    <AssetPreview asset={asset} large user={user} />
@@ -964,7 +975,7 @@ function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDe
               </div>
 
               {/* Right Side: Details */}
-              <div className="flex min-w-0 flex-col border-t border-white/10 bg-[#0c0c0e]/90 p-5 pt-6 backdrop-blur-xl lg:overflow-y-auto lg:border-l lg:border-t-0 lg:p-8 lg:pt-12">
+              <div className="marketplace-modal-detail flex min-w-0 flex-col border-t border-white/10 bg-[#0c0c0e]/90 p-5 pt-6 backdrop-blur-xl lg:overflow-y-auto lg:border-l lg:border-t-0 lg:p-8 lg:pt-12">
                 <div className="mb-5 lg:mb-8">
                   <div className="mb-3 flex flex-wrap gap-2 lg:mb-4">
                     <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.18em] text-primary sm:px-4 sm:text-[10px]">
@@ -1081,24 +1092,30 @@ function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDe
 }
 
 function DeleteAssetConfirmModal({ asset, isOpen, onClose, onConfirm, busy }) {
+  const stableMobileModal = useMediaQuery(STABLE_MOBILE_MODAL_QUERY);
+  const panelInitial = stableMobileModal ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 18 };
+  const panelAnimate = stableMobileModal ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 };
+  const panelExit = stableMobileModal ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 18 };
+
   if (!asset) return null;
 
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[1100] flex items-center justify-center p-4">
+        <div className="marketplace-modal-shell fixed inset-0 z-[1100] flex items-center justify-center p-4">
           <MotionDiv
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/80 backdrop-blur-xl"
+            className="marketplace-modal-backdrop absolute inset-0 bg-black/80 backdrop-blur-xl"
             onClick={busy ? undefined : onClose}
           />
           <MotionDiv
-            initial={{ opacity: 0, scale: 0.96, y: 18 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 18 }}
-            className="glass-panel relative w-full max-w-lg p-8 shadow-[0_40px_100px_rgba(0,0,0,0.8)]"
+            initial={panelInitial}
+            animate={panelAnimate}
+            exit={panelExit}
+            transition={stableMobileModal ? MOBILE_MODAL_TRANSITION : undefined}
+            className="marketplace-modal-panel glass-panel relative w-full max-w-lg p-8 shadow-[0_40px_100px_rgba(0,0,0,0.8)]"
           >
             <div className="mb-6 flex items-start gap-4">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-400">
@@ -1116,7 +1133,7 @@ function DeleteAssetConfirmModal({ asset, isOpen, onClose, onConfirm, busy }) {
               <p>People who already bought it will still be able to access and download it.</p>
             </div>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex gap-3">
               <Button variant="subtle" size="lg" className="flex-1" onClick={onClose} disabled={busy}>
                 Cancel
               </Button>
@@ -1135,6 +1152,10 @@ function DeleteAssetConfirmModal({ asset, isOpen, onClose, onConfirm, busy }) {
 function ReportAssetModal({ asset, isOpen, onClose, onConfirm, busy }) {
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
+  const stableMobileModal = useMediaQuery(STABLE_MOBILE_MODAL_QUERY);
+  const panelInitial = stableMobileModal ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 18 };
+  const panelAnimate = stableMobileModal ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 };
+  const panelExit = stableMobileModal ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 18 };
 
   useEffect(() => {
     if (!isOpen) {
@@ -1150,19 +1171,20 @@ function ReportAssetModal({ asset, isOpen, onClose, onConfirm, busy }) {
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[1100] flex items-center justify-center p-4">
+        <div className="marketplace-modal-shell fixed inset-0 z-[1100] flex items-center justify-center p-4">
           <MotionDiv
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/80 backdrop-blur-xl"
+            className="marketplace-modal-backdrop absolute inset-0 bg-black/80 backdrop-blur-xl"
             onClick={busy ? undefined : onClose}
           />
           <MotionDiv
-            initial={{ opacity: 0, scale: 0.96, y: 18 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 18 }}
-            className="glass-panel relative w-full max-w-lg p-8 shadow-[0_40px_100px_rgba(0,0,0,0.8)]"
+            initial={panelInitial}
+            animate={panelAnimate}
+            exit={panelExit}
+            transition={stableMobileModal ? MOBILE_MODAL_TRANSITION : undefined}
+            className="marketplace-modal-panel glass-panel relative w-full max-w-lg p-8 shadow-[0_40px_100px_rgba(0,0,0,0.8)]"
           >
             <div className="mb-6 flex items-start gap-4">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
@@ -1199,7 +1221,7 @@ function ReportAssetModal({ asset, isOpen, onClose, onConfirm, busy }) {
               />
             </div>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex gap-3">
               <Button variant="subtle" size="lg" className="flex-1" onClick={onClose} disabled={busy}>
                 Cancel
               </Button>
@@ -1247,6 +1269,13 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
   const [busy, setBusy] = useState(false);
   const [rightsAccepted, setRightsAccepted] = useState(false);
   const fileRef = useRef(null);
+  const stableMobileModal = useMediaQuery(STABLE_MOBILE_MODAL_QUERY);
+  const panelInitial = stableMobileModal ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 40 };
+  const panelAnimate = stableMobileModal ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 };
+  const panelExit = stableMobileModal ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 40 };
+  const panelTransition = stableMobileModal
+    ? MOBILE_MODAL_TRANSITION
+    : { type: 'spring', damping: 25, stiffness: 300 };
 
   const selectedHistory = historyItems.find((item) => item.id === selectedHistoryId);
   const canPublish = title.trim() && Number(priceCredits) >= 20 && rightsAccepted && (sourceMode === 'upload' ? file || uploadResult : selectedHistoryId);
@@ -1266,6 +1295,17 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
     setSelectedHistoryId('');
     setRightsAccepted(false);
   }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1491,20 +1531,20 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
+        <div className="marketplace-modal-shell fixed inset-0 z-[1000] flex items-center justify-center p-4">
           <MotionDiv
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/80 backdrop-blur-2xl"
+            className="marketplace-modal-backdrop absolute inset-0 bg-black/80 backdrop-blur-2xl"
           />
           <MotionDiv
-            initial={{ opacity: 0, scale: 0.9, y: 40 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 40 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="glass-panel relative max-h-[92vh] w-full max-w-5xl overflow-hidden shadow-[0_40px_100px_rgba(0,0,0,0.8)]"
+            initial={panelInitial}
+            animate={panelAnimate}
+            exit={panelExit}
+            transition={panelTransition}
+            className="marketplace-modal-panel glass-panel relative max-h-[95vh] w-full max-w-5xl overflow-y-auto lg:overflow-hidden shadow-[0_40px_100px_rgba(0,0,0,0.8)]"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 bg-white/5 p-6 md:px-10">
@@ -1518,18 +1558,18 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
                  </div>
               </div>
               <motion.button
-                whileHover={{ scale: 1.1, rotate: 90 }}
+                whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
                 onClick={onClose}
-                className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/5 text-gray-500 hover:text-white transition-colors"
+                className="marketplace-modal-ui flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 border border-white/10 text-white/70 hover:text-white hover:bg-white/20 transition-all shadow-lg shrink-0 ml-4"
               >
-                <X className="h-6 w-6" />
+                <X className="h-5 w-5" />
               </motion.button>
             </div>
 
-            <div className="grid h-[calc(92vh-100px)] lg:grid-cols-[450px_1fr]">
+            <div className="grid h-auto lg:h-[calc(95vh-100px)] lg:grid-cols-[450px_1fr]">
               {/* Left Column: Source Selection */}
-              <div className="flex flex-col gap-8 border-r border-white/10 bg-black/20 p-8 md:p-10 overflow-y-auto">
+              <div className="marketplace-modal-detail flex flex-col gap-8 border-r border-white/10 bg-black/20 p-8 md:p-10 overflow-y-auto">
                 <div className="space-y-6">
                   <div className="flex flex-col gap-3">
                      <span className="pl-1 text-[10px] font-black uppercase tracking-[0.3em] text-gray-500">Source type</span>
@@ -1611,10 +1651,10 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
                               <img src={filePreviewUrl} alt="" className="h-full w-full object-contain" />
                               <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
                             </div>
-                            <div className="absolute left-4 top-4 rounded-xl border border-white/10 bg-black/55 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-white shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-md">
+                            <div className="marketplace-modal-ui absolute left-4 top-4 rounded-xl border border-white/10 bg-black/55 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-white shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-md">
                               Image selected
                             </div>
-                            <div className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black/55 text-primary shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-md">
+                            <div className="marketplace-modal-ui absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black/55 text-primary shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-md">
                               <UploadCloud className="h-5 w-5" />
                             </div>
                           </>
@@ -1637,10 +1677,10 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
                                 gridColor2="#0d1425"
                               />
                             </div>
-                            <div className="absolute left-4 top-4 z-10 rounded-xl border border-white/10 bg-black/65 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-white backdrop-blur-md">
+                            <div className="marketplace-modal-ui absolute left-4 top-4 z-10 rounded-xl border border-white/10 bg-black/65 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-white backdrop-blur-md">
                               3D Preview
                             </div>
-                            <div className="absolute bottom-4 right-4 z-10 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black/65 text-primary backdrop-blur-md">
+                            <div className="marketplace-modal-ui absolute bottom-4 right-4 z-10 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-black/65 text-primary backdrop-blur-md">
                               <UploadCloud className="h-5 w-5" />
                             </div>
                           </>
@@ -1765,7 +1805,7 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
               </div>
 
               {/* Right Column: Details Form */}
-              <div className="flex flex-col gap-8 p-8 md:p-10 overflow-y-auto bg-black/10">
+              <div className="marketplace-modal-detail flex flex-col gap-8 p-8 md:p-10 overflow-y-auto bg-black/10">
                 <div className="grid gap-6">
                   <div className="flex flex-col gap-3">
                     <span className="pl-1 text-[10px] font-black uppercase tracking-[0.3em] text-gray-500">Asset name</span>
@@ -1852,7 +1892,7 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
 }
 
 export default function Marketplace() {
-  const { user, setIsAuthOpen, refreshCredits, setShowCreditTopup } = useContext(MyUserContext);
+  const { user, setIsAuthOpen, refreshCredits, setShowCreditTopup, setShowNavbar } = useContext(MyUserContext);
   const location = useLocation();
   const navigate = useNavigate();
   const [filters, setFilters] = useState({
@@ -1885,6 +1925,15 @@ export default function Marketplace() {
   const loadingMoreRef = useRef(false);
   const ownedAssetIdsRef = useRef(ownedAssetIds);
   const viewerId = user?.uid || '';
+
+  useEffect(() => {
+    if (publishOpen) {
+      setShowNavbar(false);
+    } else {
+      setShowNavbar(true);
+    }
+    return () => setShowNavbar(true);
+  }, [publishOpen, setShowNavbar]);
 
   useEffect(() => {
     ownedAssetIdsRef.current = ownedAssetIds;
@@ -2265,7 +2314,7 @@ export default function Marketplace() {
   );
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#03000a] text-white">
+    <main className="marketplace-mobile-composite min-h-screen overflow-x-hidden bg-[#03000a] text-white">
       {/* Hero Section with Cinematic Background */}
       <section className="relative overflow-hidden pt-32 pb-24 md:pt-48 md:pb-40">
         <div className="absolute inset-0 z-0">

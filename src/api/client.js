@@ -3,7 +3,8 @@
  * All HTTP calls to the backend should go through this module.
  */
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { API_BASE } from '../config.js';
+
 
 /**
  * Build auth headers from a Firebase ID token getter.

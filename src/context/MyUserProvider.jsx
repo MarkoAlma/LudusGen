@@ -10,6 +10,10 @@ import {
 } from "firebase/auth";
 import axios from "axios";
 import { API_BASE } from "../api/client";
+import {
+  getPasswordResetErrorMessage,
+  requestPasswordReset,
+} from "../utils/passwordReset";
 
 export const MyUserContext = createContext();
 
@@ -337,11 +341,11 @@ useEffect(() => {
 
   const resetPassword = async (email) => {
     try {
-      await axios.post(`${API_BASE}/api/forgot-password`, { email });
+      await requestPasswordReset(email);
       setMsg({ resetSent: "If the account exists, we sent the email." });
     } catch (error) {
       console.log(error);
-      setMsg({ incorrectResetPwEmail: error.response?.data?.error || error.message });
+      setMsg({ incorrectResetPwEmail: getPasswordResetErrorMessage(error) });
     }
   };
 

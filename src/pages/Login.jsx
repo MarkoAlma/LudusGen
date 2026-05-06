@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
 import {
   Mail,
   Lock,
@@ -16,8 +17,6 @@ import { MyUserContext } from "../context/MyUserProvider";
 import { IoCheckmarkDoneOutline } from "react-icons/io5";
 import { FaCheck } from "react-icons/fa";
 import { useEffect, useRef } from "react";
-import axios from "axios";
-import { API_BASE } from "../api/client";
 import TwoFactorLogin from "../components/TwoFactorLogin";
 import AuthShell from '../components/auth/AuthShell';
 import AuthTabs from '../components/auth/AuthTabs';
@@ -26,6 +25,10 @@ import Button from '../components/ui/Button';
 import PasswordStrength from '../components/auth/PasswordStrength';
 import OAuthButtons from '../components/auth/OAuthButtons';
 import { AnimatePresence, motion } from 'framer-motion';
+import {
+  getPasswordResetErrorMessage,
+  requestPasswordReset,
+} from "../utils/passwordReset";
 
 const AUTH_MODE_ORDER = {
   forgot: 0,
@@ -255,15 +258,14 @@ export default function Login({ isOpen, onClose }) {
 
     if (mode === 'forgot') {
       try {
-        console.log("FORGOT HANDLER START");
-        await axios.post(`${API_BASE}/api/forgot-password`, {
-          email: formData.email
-        });
+        setMsg({ incorrectResetPwEmail: null });
+        setEmailSent(false);
 
-        console.log("Alma1222");
+        await requestPasswordReset(formData.email);
+
         setEmailSent(true);
       } catch (error) {
-        setMsg({ incorrectResetPwEmail: error.response?.data?.error || error.message });
+        setMsg({ incorrectResetPwEmail: getPasswordResetErrorMessage(error) });
       } finally {
         setLoading(false);
       }
@@ -447,7 +449,7 @@ export default function Login({ isOpen, onClose }) {
                           value={formData.email}
                           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                           placeholder="hello@example.com"
-                          error={(!isEmailValid && formData.email !== '') || (msg?.incorrectSignUp && msg.incorrectSignUp.includes('email')) ? 'Invalid email address' : null}
+                          error={msg?.incorrectResetPwEmail || ((!isEmailValid && formData.email !== '') ? 'Invalid email address' : null)}
                         />
                         <Button type="submit" variant="primary" size="lg" disabled={!isFormValid || loading} loading={loading} style={{ width: '100%', marginTop: '8px' }}>
                           Send Reset Link
@@ -569,7 +571,7 @@ export default function Login({ isOpen, onClose }) {
                   
                   {!isLogin && (
                     <p style={{ textAlign: 'center', fontSize: '12px', color: '#9CA3AF', marginTop: '16px' }}>
-                      By registering, you agree to our <a href="#" style={{ color: '#3B82F6', textDecoration: 'none' }}>Terms</a> and <a href="#" style={{ color: '#3B82F6', textDecoration: 'none' }}>Privacy Policy</a>.
+                      By registering, you agree to our <Link to="/legal/terms" onClick={onClose} style={{ color: '#3B82F6', textDecoration: 'none' }}>Terms</Link> and <Link to="/legal/privacy" onClick={onClose} style={{ color: '#3B82F6', textDecoration: 'none' }}>Privacy Policy</Link>.
                     </p>
                   )}
                 </>

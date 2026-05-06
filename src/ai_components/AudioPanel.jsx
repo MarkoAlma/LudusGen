@@ -1704,13 +1704,13 @@ export default function AudioPanel({ selectedModel, onModelChange, userId, getId
           <div className="absolute inset-0 liquid-wave opacity-60 scale-110 animate-[ken-burns_60s_infinite_alternate_ease-in-out]">
             <img src={AudioEngineBg} alt="bg" className="w-full h-full object-cover saturate-[1.2] brightness-[0.8]" />
           </div>
-          <div className="absolute inset-0 opacity-40 mix-blend-screen">
+          <div className="studio-aurora-layer absolute inset-0 opacity-40 mix-blend-screen">
             <div
-              className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full blur-[120px]"
+              className="studio-aurora-blob absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full blur-[120px]"
               style={{ background: `${color}20` }}
             />
             <div
-              className="absolute bottom-[-10%] right-[-10%] w-[70%] h-[70%] rounded-full blur-[140px]"
+              className="studio-aurora-blob absolute bottom-[-10%] right-[-10%] w-[70%] h-[70%] rounded-full blur-[140px]"
               style={{ background: `${color}15` }}
             />
           </div>

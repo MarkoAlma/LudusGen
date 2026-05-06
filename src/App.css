@@ -60,6 +60,157 @@
   scrollbar-width: none;  /* Firefox */
 }
 
+.ludus-chat-shell {
+  height: 100vh;
+  min-height: 100vh;
+}
+
+@supports (height: 100svh) {
+  .ludus-chat-shell {
+    height: 100svh;
+    min-height: 100svh;
+  }
+}
+
+@supports (height: 100dvh) {
+  @media (min-width: 768px) {
+    .ludus-chat-shell {
+      height: 100dvh;
+      min-height: 100dvh;
+    }
+  }
+}
+
+@media (hover: none), (pointer: coarse), (max-width: 767px) {
+  .studio-mobile-composite {
+    isolation: isolate;
+    backface-visibility: hidden;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .studio-mobile-composite .liquid-wave {
+    animation: none !important;
+    filter: none !important;
+    transform: scale(1.08) translateZ(0) !important;
+    will-change: auto !important;
+  }
+
+  .studio-mobile-composite .grain-overlay {
+    animation: none !important;
+    mix-blend-mode: normal !important;
+    opacity: 0.025 !important;
+  }
+
+  .studio-mobile-composite .studio-aurora-layer,
+  .studio-mobile-composite .mix-blend-screen,
+  .studio-mobile-composite .mix-blend-soft-light,
+  .studio-mobile-composite .mix-blend-overlay {
+    mix-blend-mode: normal !important;
+  }
+
+  .studio-mobile-composite .studio-aurora-blob {
+    animation: none !important;
+    filter: blur(48px) !important;
+    opacity: 0.28 !important;
+  }
+
+  .studio-mobile-composite .backdrop-blur-sm,
+  .studio-mobile-composite .backdrop-blur-md,
+  .studio-mobile-composite .backdrop-blur-xl,
+  .studio-mobile-composite .backdrop-blur-2xl,
+  .studio-mobile-composite .backdrop-blur-3xl,
+  .studio-mobile-composite .backdrop-blur-\[40px\],
+  .studio-mobile-composite .backdrop-blur-\[60px\] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .studio-overlay-backdrop,
+  .studio-overlay-panel {
+    height: 100vh;
+    max-height: 100vh;
+  }
+
+  @supports (height: 100svh) {
+    .studio-overlay-backdrop,
+    .studio-overlay-panel {
+      height: 100svh;
+      max-height: 100svh;
+      bottom: auto !important;
+    }
+  }
+
+  .marketplace-mobile-composite {
+    isolation: isolate;
+    backface-visibility: hidden;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .marketplace-mobile-composite .mix-blend-lighten,
+  .marketplace-mobile-composite .mix-blend-screen,
+  .marketplace-mobile-composite .mix-blend-soft-light,
+  .marketplace-mobile-composite .mix-blend-overlay {
+    mix-blend-mode: normal !important;
+  }
+
+  .marketplace-mobile-composite .animate-pulse,
+  .marketplace-mobile-composite .marketplace-modal-glow {
+    animation: none !important;
+  }
+
+  .marketplace-mobile-composite .backdrop-blur-sm,
+  .marketplace-mobile-composite .backdrop-blur-md,
+  .marketplace-mobile-composite .backdrop-blur-xl,
+  .marketplace-mobile-composite .backdrop-blur-2xl,
+  .marketplace-mobile-composite .backdrop-blur-3xl {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .marketplace-mobile-composite .marketplace-modal-shell,
+  .marketplace-mobile-composite .marketplace-modal-backdrop {
+    height: 100vh;
+    max-height: 100vh;
+    bottom: auto !important;
+  }
+
+  @supports (height: 100svh) {
+    .marketplace-mobile-composite .marketplace-modal-shell,
+    .marketplace-mobile-composite .marketplace-modal-backdrop {
+      height: 100svh;
+      max-height: 100svh;
+    }
+  }
+
+  .marketplace-mobile-composite .marketplace-modal-backdrop {
+    background: rgba(0, 0, 0, 0.86) !important;
+  }
+
+  .marketplace-mobile-composite .marketplace-modal-panel {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    backface-visibility: hidden;
+    contain: paint;
+    transform: translateZ(0);
+    will-change: opacity;
+    -webkit-overflow-scrolling: touch;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+  }
+
+  .marketplace-mobile-composite .marketplace-modal-detail,
+  .marketplace-mobile-composite .marketplace-modal-ui {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .marketplace-mobile-composite .marketplace-modal-glow {
+    filter: blur(44px) !important;
+    opacity: 0.28 !important;
+  }
+}
+
 /* LudusGen Toastify skin */
 .Toastify__toast-container.ludus-toast-container {
   top: 86px;

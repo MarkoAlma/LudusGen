@@ -438,7 +438,7 @@ export default function AIChat({ user, getIdToken }) {
   const is2D = selectedModel?.panelType === "sprite";
 
   return (
-    <div className="flex w-full h-full bg-[#0a0a0f] overflow-hidden relative z-10 flex-1">
+    <div className="studio-mobile-composite flex w-full h-full bg-[#0a0a0f] overflow-hidden relative z-10 flex-1">
       <BackgroundFilters />
 
       {/* Sidebar - Mobile Overlay */}
@@ -450,14 +450,14 @@ export default function AIChat({ user, getIdToken }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setSidebarOpen(false)}
-              className="fixed inset-0 z-[100] bg-black/50 lg:hidden backdrop-blur-sm"
+              className="studio-overlay-backdrop fixed inset-0 z-[100] bg-black/50 lg:hidden backdrop-blur-sm"
             />
             <motion.aside
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed inset-y-0 left-0 z-[110] w-80 lg:hidden"
+              className="studio-overlay-panel fixed inset-y-0 left-0 z-[110] w-80 lg:hidden"
             >
               <AiStudioSidebar
                 isMobile

@@ -85,7 +85,10 @@ import {
   TEXTURE_MODEL_VERSIONS,
 } from "./constants";
 import { streamTaskStatus, uploadViaTripoSts } from "./tripoTransfers";
-import { uploadAsset as uploadTripoAsset } from "../../api/client";
+import {
+  API_BASE as BASE_URL,
+  uploadAsset as uploadTripoAsset,
+} from "../../api/client";
 import { resolveTripoModelUrl, resolveTripoUrlNode } from "./utils/modelUrl";
 import { estimateTripoPanelGenerationCost } from "./tripoGenerationCost";
 import {
@@ -141,9 +144,12 @@ import toast from "react-hot-toast";
 
 /* ─── constants ─────────────────────────────────────────────────────── */
 const PAGE_SIZE = 10;
+<<<<<<< HEAD
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 const TRIPO_BALANCE_ENDPOINT = "/api/tripo/balance";
 const TRIPO_API_NO_BALANCE_CODE = "TRIPO_API_NO_BALANCE";
+=======
+>>>>>>> bdb59f2c860444a817b2e3011fb301a2477c6775
 const ThreeViewer = lazy(() => import("../meshy/viewer/ThreeViewer"));
 const Shared3DHistory = lazy(() => import("../../components/shared/Shared3DHistory"));
 const DownloadModal = lazy(() => import("../trellis/DownloadModal"));
