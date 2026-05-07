@@ -4,7 +4,24 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 
-export const hexToInt = (h) => (h ? parseInt(h.replace("#", ""), 16) : null);
+export const hexToInt = (h) => {
+  if (h == null || h === '') return null;
+  if (typeof h === 'number') return Number.isFinite(h) ? h : null;
+  if (h?.isColor && typeof h.getHex === 'function') return h.getHex();
+  if (typeof h !== 'string') return null;
+
+  let hex = h.trim();
+  if (!hex) return null;
+  if (hex.startsWith('#')) hex = hex.slice(1);
+  else if (/^0x/i.test(hex)) hex = hex.slice(2);
+
+  if (/^[0-9a-f]{3}$/i.test(hex)) {
+    hex = hex.split('').map((char) => char + char).join('');
+  }
+
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
+  return parseInt(hex, 16);
+};
 
 function textureHasImageData(texture) {
   const image = getTextureImage(texture);
@@ -283,7 +300,7 @@ export function createSunLight(THREE, scene) {
 
 export function setSunLightProps(sunLight, show, color, intensity) {
   if (!sunLight) return;
-  sunLight.color.setHex(hexToInt(color) || 0xffffff);
+  sunLight.color.setHex(hexToInt(color) ?? 0xffffff);
   sunLight.intensity = show ? Math.max(0.08, intensity * 2.5) : 0;
   if (sunLight.shadow) sunLight.shadow.radius = 4;
 }
@@ -308,9 +325,11 @@ export function setSceneBg(s, bgColor) {
 export function setGridColor(s, c1, c2) {
   const { grid } = s;
   if (!grid) return;
+  const gridColor1 = hexToInt(c1) ?? 0x1e1e3a;
+  const gridColor2 = hexToInt(c2) ?? 0x111128;
   if (Array.isArray(grid.material)) {
-    grid.material[0].color.setHex(c1); grid.material[1].color.setHex(c2);
-  } else { grid.material.color.setHex(c1); }
+    grid.material[0].color.setHex(gridColor1); grid.material[1].color.setHex(gridColor2);
+  } else { grid.material.color.setHex(gridColor1); }
   s.markDirty?.();
 }
 
@@ -538,6 +557,7 @@ export function applyWireframeOverlay(s, show, opacity = 0.22, hexColor = 0xffff
   const { THREE, scene } = s;
   if (!THREE) return;
   if (!s._wireCache) s._wireCache = new Map();
+  const wireColor = hexToInt(hexColor) ?? 0xffffff;
 
   scene.traverse((node) => {
     if (!node.isMesh || node.userData.isGround || node.userData.isBgLight) return;
@@ -546,7 +566,7 @@ export function applyWireframeOverlay(s, show, opacity = 0.22, hexColor = 0xffff
     if (!show) { s._wireCache.delete(node.uuid); return; }
     let wireGeo = s._wireCache.get(node.uuid);
     if (!wireGeo) { wireGeo = new THREE.WireframeGeometry(node.geometry); s._wireCache.set(node.uuid, wireGeo); }
-    const wireMat = new THREE.LineBasicMaterial({ color: hexColor, opacity, transparent: true, depthTest: true });
+    const wireMat = new THREE.LineBasicMaterial({ color: wireColor, opacity, transparent: true, depthTest: true });
     const lines = new THREE.LineSegments(wireGeo, wireMat);
     lines.userData.isWireframeOverlay = true; lines.renderOrder = 2;
     node.add(lines);
@@ -562,6 +582,7 @@ export function applyWireframeOverlay(s, show, opacity = 0.22, hexColor = 0xffff
 export function applyRigSkeletonOverlay(s, show, opacity = 0.85, hexColor = 0x22c55e) {
   const { THREE, scene, model } = s;
   if (!THREE || !model) return;
+  const rigColor = hexToInt(hexColor) ?? 0x22c55e;
 
   if (s._rigOverlay) {
     scene.remove(s._rigOverlay);
@@ -623,7 +644,7 @@ export function applyRigSkeletonOverlay(s, show, opacity = 0.85, hexColor = 0x22
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.attributes.position.setUsage(THREE.DynamicDrawUsage);
-  const mat = new THREE.LineBasicMaterial({ color: hexColor, opacity, transparent: true, depthTest: true });
+  const mat = new THREE.LineBasicMaterial({ color: rigColor, opacity, transparent: true, depthTest: true });
   const lines = new THREE.LineSegments(geo, mat);
   lines.userData.isRigOverlay = true;
   lines.renderOrder = 3;
@@ -631,7 +652,7 @@ export function applyRigSkeletonOverlay(s, show, opacity = 0.85, hexColor = 0x22
   const dotGeo = new THREE.BufferGeometry();
   dotGeo.setAttribute('position', new THREE.BufferAttribute(dotPositions, 3));
   dotGeo.attributes.position.setUsage(THREE.DynamicDrawUsage);
-  const dotMat = new THREE.PointsMaterial({ color: hexColor, size: 0.06, sizeAttenuation: true, transparent: true, opacity });
+  const dotMat = new THREE.PointsMaterial({ color: rigColor, size: 0.06, sizeAttenuation: true, transparent: true, opacity });
   const dots = new THREE.Points(dotGeo, dotMat);
   dots.userData.isRigOverlay = true;
   dots.renderOrder = 3;
@@ -1037,6 +1058,7 @@ export function loadGLB(s, url, currentViewMode, autoSpin = false, wireframeOver
 export function applySegmentHighlight(s, show, edgeColor = 0x00ff88, options = {}) {
   if (!s?.scene) return;
   const { async = false, onComplete = null, batchSize = 8, edgeBatchSize = 2, frameBudget = 6 } = options;
+  const edgeColorValue = hexToInt(edgeColor) ?? 0x00ff88;
 
   const root = s.model;
   if (!root) return;
@@ -1161,7 +1183,7 @@ export function applySegmentHighlight(s, show, edgeColor = 0x00ff88, options = {
 
   const attachEdgesToMesh = (mesh) => {
     // Using the pure edgeColor for a stronger, more saturated look (less white)
-    const wireColor = new THREE.Color(edgeColor);
+    const wireColor = new THREE.Color(edgeColorValue);
     let edges = s._segEdgeCache?.get(mesh.uuid);
     if (!edges) {
       edges = new THREE.EdgesGeometry(mesh.geometry, 15); // 15-degree threshold for clean lines

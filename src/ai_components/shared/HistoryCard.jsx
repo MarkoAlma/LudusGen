@@ -30,6 +30,15 @@ if (!document.getElementById(CARD_STYLE_ID)) {
     }
     .hcard-actions { opacity: 0; transform: translateY(3px); transition: opacity 0.18s ease, transform 0.18s ease; }
     .hcard-root:hover .hcard-actions { opacity: 1; transform: translateY(0); }
+    @media (hover: none), (pointer: coarse), (max-width: 767px) {
+      .hcard-actions { opacity: 1; transform: translateY(0); }
+      .hcard-root { touch-action: manipulation; }
+      .hcard-action-btn {
+        min-height: 44px;
+        padding: 10px 8px !important;
+        touch-action: manipulation;
+      }
+    }
 
     /* Dot-grid texture revealed on hover */
     .hcard-root::before {
@@ -760,6 +769,8 @@ function CmdBtn({ onClick, title, rail, danger, flex, children }) {
   return (
     <button
       onClick={onClick} title={title}
+      aria-label={title}
+      className="hcard-action-btn"
       onMouseEnter={() => setHov(true)}
       onMouseLeave={() => setHov(false)}
       style={{

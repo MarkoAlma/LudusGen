@@ -2,11 +2,19 @@
 import React, { useState, useRef } from 'react';
 import { Box, Loader2, CheckCircle2, AlertCircle, X } from 'lucide-react';
 
+function supportsHoverTooltips() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
 // ─── Tooltip ────────────────────────────────────────────────────────────────
 export function Tooltip({ text, children, side = 'top', delay = 300, style, className }) {
   const [vis, setVis] = useState(false);
   const t = useRef(null);
-  const show = () => { t.current = setTimeout(() => setVis(true), delay); };
+  const show = () => {
+    if (!supportsHoverTooltips()) return;
+    t.current = setTimeout(() => setVis(true), delay);
+  };
   const hide = () => { clearTimeout(t.current); setVis(false); };
   const pos = {
     top:    { bottom: 'calc(100% + 8px)', left: '50%', transform: 'translateX(-50%)' },

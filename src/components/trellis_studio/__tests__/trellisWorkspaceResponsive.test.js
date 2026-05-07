@@ -5,16 +5,38 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const source = readFileSync(resolve(__dirname, "../TrellisWorkspace.jsx"), "utf8");
+const generatorSource = readFileSync(resolve(__dirname, "../TrellisGenerator.jsx"), "utf8");
+const appCssSource = readFileSync(resolve(__dirname, "../../../App.css"), "utf8");
 
 assert(
   source.includes("data-viewer-popover-root") &&
   source.includes("data-trellis-top-hud") &&
+    source.includes("trellis-view-controls") &&
+    source.includes("trellis-view-mode-grid") &&
+    source.includes("trellis-viewer-actions") &&
     source.includes("max-[380px]:flex-col") &&
     source.includes("max-[380px]:items-stretch") &&
     source.includes("max-[380px]:w-full") &&
     source.includes("md:overflow-visible") &&
     source.includes("max-[380px]:overflow-visible"),
   "Trellis top HUD should keep popovers visible on desktop while switching into a stacked compact layout at 320px",
+);
+
+const trellisTopHudCssStart = appCssSource.indexOf(".ludus-3d-mobile-viewport .trellis-mobile-viewport [data-trellis-top-hud]");
+const trellisTopHudCssEnd = appCssSource.indexOf(".ludus-3d-mobile-viewport .trellis-bottom-hud", trellisTopHudCssStart);
+assert.notEqual(trellisTopHudCssStart, -1, "Trellis top HUD mobile CSS was not found");
+assert.notEqual(trellisTopHudCssEnd, -1, "Trellis top HUD mobile CSS block end was not found");
+const trellisTopHudCss = appCssSource.slice(trellisTopHudCssStart, trellisTopHudCssEnd);
+
+assert(
+  trellisTopHudCss.includes("height: auto !important") &&
+    trellisTopHudCss.includes("overflow-x: hidden !important") &&
+    trellisTopHudCss.includes(".trellis-view-mode-grid") &&
+    trellisTopHudCss.includes("grid-template-columns: repeat(2, minmax(0, 1fr))") &&
+    trellisTopHudCss.includes(".trellis-viewer-actions") &&
+    trellisTopHudCss.includes("flex-wrap: wrap !important") &&
+    !trellisTopHudCss.includes("min-width: max-content"),
+  "Trellis expanded mobile HUD should stay inside its panel with a 2-column mode grid and wrapped action controls",
 );
 
 assert(
@@ -52,4 +74,26 @@ assert(
 assert(
   source.includes("hidden sm:inline") && source.includes("px-2 sm:px-4"),
   "Trellis HUD controls should compact labels and spacing on mobile",
+);
+
+assert(
+  source.includes("trellis-bottom-hud") &&
+    source.includes("trellis-export-btn") &&
+    appCssSource.includes(".ludus-3d-mobile-viewport .trellis-bottom-hud") &&
+    appCssSource.includes(".ludus-3d-mobile-viewport .trellis-export-btn"),
+  "Trellis mobile download controls should have scoped CSS hooks so the export button remains reachable inside the bottom HUD",
+);
+
+assert(
+  generatorSource.includes("document.body.classList.add('ludus-3d-mobile-viewport')") &&
+    appCssSource.includes(".ludus-3d-mobile-viewport .ludus-chat-shell") &&
+    appCssSource.includes("height: 100dvh") &&
+    appCssSource.includes("overscroll-behavior: none"),
+  "Trellis should use the same scoped dynamic viewport lock as Tripo on real mobile Chrome",
+);
+
+assert(
+  source.includes("trellis-mobile-viewport") &&
+    source.includes("mobileGestureControls={true}"),
+  "Trellis viewer should opt into mobile pinch zoom and multi-touch pan while keeping the change scoped to Trellis",
 );
