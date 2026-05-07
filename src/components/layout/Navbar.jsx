@@ -414,6 +414,7 @@ function MobileNavItem({ to, icon: Icon, label, onClick, asButton = false }) {
     );
   }
 
+
   return (
     <Link
       to={to}
