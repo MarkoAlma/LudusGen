@@ -1,4 +1,4 @@
-# LudusGen vizsgaremek dokumentáció
+﻿# LudusGen vizsgaremek dokumentáció
 
 A weboldal linkje: https://ludusgen.com
 
@@ -28,7 +28,7 @@ A LudusGen három fő mappára épül:
 | Mappa | Szerep | Fő technológiák |
 | --- | --- | --- |
 | `LudusGen_frontend` | A felhasználói felület. Itt található a React alkalmazás, az útvonalak, a komponensek, a Firebase kliensoldali kapcsolat, az AI Studio, a Marketplace és a Forum UI. | React 19, Vite, React Router, Firebase client SDK, axios, framer-motion, Three.js, MUI, lucide-react. |
-| `LudusGen_backend` | Az API szerver. Kezeli a regisztrációt, bejelentkezést, 2FA-t, krediteket, AI provider hívásokat, marketplace műveleteket, fájlfeltöltést és 3D generálási feladatokat. | Node.js, Express, Firebase Admin, Firestore, Cloudinary, Backblaze B2/S3, Gemini/Groq/Mistral/OpenRouter/NVIDIA/ModelScope/Fal/DeAPI, Tripo3D, Trellis, valamint későbbi használatra megtartott Meshy integráció. |
+| `LudusGen_backend` | Az API szerver. Kezeli a regisztrációt, bejelentkezést, 2FA-t, krediteket, AI provider hívásokat, marketplace műveleteket, fájlfeltöltést és 3D generálási feladatokat. | Node.js, Express, Firebase Admin, Firestore, Cloudinary, Backblaze B2/S3, Gemini/Groq/Mistral/OpenRouter/Cerebras/NVIDIA NIM/Riva/Trellis/ModelScope/Cloudflare/Fal/DeAPI, Tripo3D, valamint későbbi használatra megtartott Meshy integráció. |
 | `LudusGen_testing` | A vizsgához dokumentált tesztprojekt. Frontend komponens tesztek, backend unit tesztek és integrációs auth flow tesztek vannak benne. | Vitest, jsdom, Testing Library, Firebase/axios/mock modulok. |
 
 ### Fő architektúra
@@ -188,6 +188,8 @@ Funkciók:
 - hosszabb beszélgetések összefoglalása.
 
 Jelenlegi chat modellek száma: 10.
+
+Aktuális NVIDIA Gemma modell: Gemma 3n E4B IT (`google/gemma-3n-e4b-it`). A korábbi Gemma 3 27B IT backend azonosító kompatibilitásból erre az új, gyorsabb modellre mutat.
 
 Részletes működés (kódgenerálás és AI summary):
 
@@ -493,7 +495,7 @@ A LudusGen több adattárolási réteget használ. A rövid szabály: az azonos�
 | Firestore | Strukturált appadatok és kapcsolatok. | Profil, kredit, chat session, fórum poszt, marketplace asset metaadat. |
 | Cloudinary | Profilképek tárolása. | Profilkép URL és public id. |
 | Backblaze B2 / S3 kompatibilis tárhely | Nagy asset fájlok, preview fájlok, 3D modellek. | `.glb`, `.fbx`, image/audio fájl, preview kép. |
-| Külső AI szolgáltatók | Generálási feladatok végrehajtása. | Gemini/Groq/Mistral/OpenRouter/NVIDIA/ModelScope/Fal/DeAPI válaszok, Tripo3D/Trellis taskok, valamint backendben megtartott Meshy task kód. |
+| Külső AI szolgáltatók | Generálási feladatok végrehajtása. | Gemini/Groq/Mistral/OpenRouter/Cerebras, NVIDIA NIM/Riva/Trellis, ModelScope, Cloudflare, Fal és DeAPI válaszok, Tripo3D taskok, valamint backendben megtartott Meshy task kód. |
 
 ### Adatmodell és kapcsolatok
 
@@ -630,8 +632,8 @@ Authorization: Bearer <firebase-id-token>
 | `POST /api/chat/stop` | Futó chat generálás megszakítása. | Body: `jobId`. | `{ "success": true, "stopped": true }` | `400` hiányzó job; `404` nem található job; `500` szerver hiba. |
 | `POST /api/cancel-job` | Általános háttérfeladat megszakítása. | Body: `jobId`. | `{ "success": true, "jobId": "..." }` | `400` jobId hiányzik; `404` task nincs; `500` szerver hiba. |
 | `POST /api/enhance` | Prompt vagy üzenet javítása kiválasztott modellel. | Body: `model`, `provider`, `messages`, opcionális generálási beállítások. | `{ "success": true, "content": "javított prompt..." }` | `400` rossz model/provider/messages; `500` provider hiba. |
-| `POST /api/vision-describe` | Kép leíratása vision modellel. | Body vagy form-data: kép és prompt. | `{ "success": true, "description": "..." }` | `400` nincs kép; `500` vision/provider hiba. |
-| `POST /api/generate-image` | Kép generálása AI providerrel. | Body: `apiId`, `provider`, `prompt`, opcionális `negative_prompt`, `image_size`, `num_images`, `aspect_ratio`, `seed`, `input_image`, `jobId`. | `{ "success": true, "images": [{ "url": "..." }], "historyId": "..." }` | `400` prompt vagy provider hiányzik; `401` auth; `500` provider/szerver hiba. |
+| `POST /api/vision-describe` | Kép leíratása vision modellel. | Body JSON: `images` data URL tömb (max. 3 kép), opcionális `systemPrompt`. A backend az NVIDIA `google/gemma-3n-e4b-it` modellt hívja. | `{ "success": true, "description": "..." }` | `400` nincs kép vagy túl sok kép; `502` vision/provider hiba; `500` szerver hiba. |
+| `POST /api/generate-image` | Kép generálása AI providerrel. | Body: `modelId` vagy `apiId` + `provider`, `prompt`, opcionális `negative_prompt`, `image_size`, `num_images`, `aspect_ratio`, `seed`, `input_image` vagy edit modelleknél `input_images`, `jobId`. | SSE stream: `status`, `done`, `error` események; a `done` esemény tartalmazza az `images` tömböt. | `400` prompt vagy provider hiányzik; `401` auth; stream közben provider/szerver hiba. |
 | `POST /api/upscale-image` | Kép nagyítása/javítása. | Body: kép URL/base64 és upscale beállítások. | `{ "success": true, "imageUrl": "..." }` | `400` nincs kép; `500` képfeldolgozási/provider hiba. |
 | `POST /api/texture-paint-edit` | Kép/textúra szerkesztési workflow. | Body: bemeneti kép, prompt, szerkesztési paraméterek. | `{ "success": true, "imageUrl": "...", "metadata": { ... } }` | `400` hiányzó input; `500` provider hiba. |
 | `GET /api/image-gallery` | Felhasználó generált képeinek listája. | Header token, opcionális query paraméterek. | `{ "success": true, "images": [] }` | `401` auth hiba; `500` Firestore hiba. |
@@ -996,3 +998,5 @@ Szakmai szempontból a dokumentáció külön kiemeli:
 - a vizuális dokumentálást modul-specifikus képpackekkel és desktop/mobil képernyőképekkel.
 
 A dokumentáció így nemcsak a vizsgakövetelményeket (a-f) teljesíti, hanem részletesen bemutatja azt is, hogy a LudusGen pontosan hogyan működik végponttól végpontig, a prompt beküldéstől a kész tartalom visszakereséséig.
+
+
