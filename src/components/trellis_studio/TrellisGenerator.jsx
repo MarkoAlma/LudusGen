@@ -224,7 +224,6 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
       leftSecondaryWidth={392}
       leftSecondaryClosedWidth={0}
       rightWidth={280}
-      hideLeftSecondaryToggle
       onOffsetChange={setOffsets}
       leftSidebar={globalSidebar}
       leftSecondarySidebar={

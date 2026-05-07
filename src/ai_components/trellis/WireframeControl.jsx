@@ -1,6 +1,7 @@
 import React from 'react';
 import { T } from './tokens';
 import { Tooltip } from '../meshy/ui/Primitives';
+import { getAnchoredPopoverStyle } from '../shared/getAnchoredPopoverStyle';
 
 // ────────────────────────────────────────────────────────────────────────────
 // WireframeControl Component
@@ -10,12 +11,38 @@ import { Tooltip } from '../meshy/ui/Primitives';
 export function WireframeControl({ active, onToggle, opacity, onOpacityChange, color, onColorChange, accentColor }) {
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef(null);
+  const panelRef = React.useRef(null);
+  const [popoverStyle, setPopoverStyle] = React.useState({
+    top: 'calc(100% + 8px)',
+    bottom: 'auto',
+    left: 0,
+    right: 'auto',
+    width: 200,
+    maxHeight: 'calc(100vh - 24px)',
+  });
   
   React.useEffect(() => {
     const h = e => { if (!ref.current?.contains(e.target)) setOpen(false); };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
   }, []);
+
+  React.useLayoutEffect(() => {
+    if (!open || !ref.current || !panelRef.current || typeof window === 'undefined') return undefined;
+
+    const updatePosition = () => {
+      setPopoverStyle(
+        getAnchoredPopoverStyle(ref.current, panelRef.current, {
+          preferredWidth: 200,
+          align: 'start',
+        }),
+      );
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    return () => window.removeEventListener('resize', updatePosition);
+  }, [open]);
   
   const pct = ((opacity - 0.05) / (1 - 0.05)) * 100;
   
@@ -41,11 +68,12 @@ export function WireframeControl({ active, onToggle, opacity, onOpacityChange, c
         }}>▾</button>
       </Tooltip>
       {open && (
-        <div style={{
-          position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 999,
-          width: 200, borderRadius: T.radius.lg, background: '#090915',
+        <div ref={panelRef} style={{
+          position: 'absolute', zIndex: 999,
+          borderRadius: T.radius.lg, background: '#090915',
           border: '1px solid rgba(255,255,255,0.1)',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.7)', padding: 12,
+          boxShadow: '0 20px 50px rgba(0,0,0,0.7)', padding: 12, overflowY: 'auto',
+          ...popoverStyle,
         }}>
           <p style={{ color: '#e5e7eb', fontSize: 11, fontWeight: 800, margin: '0 0 12px', letterSpacing: '-0.01em' }}>Wire overlay</p>
           <div style={{ marginBottom: 12 }}>

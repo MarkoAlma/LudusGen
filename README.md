@@ -2,6 +2,8 @@
 
 A weboldal linkje: https://ludusgen.com
 
+A weboldal linkje: https://ludusgen.com
+
 Ez a dokumentáció a LudusGen projekt vizsgaremekhez készült részletes leírása.
 
 Biztonsági okból a dokumentáció nem tartalmaz valós belépési adatokat, jelszavakat, API kulcsokat vagy személyes felhasználói előzményeket. A képernyőképeken az érzékeny részek szükség esetén maszkolva vannak.

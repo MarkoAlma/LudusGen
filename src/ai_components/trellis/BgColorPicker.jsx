@@ -2,6 +2,7 @@ import React from 'react';
 import { T } from './tokens';
 import { BG_OPTIONS } from './Constants';
 import { Tooltip } from '../meshy/ui/Primitives';
+import { getAnchoredPopoverStyle } from '../shared/getAnchoredPopoverStyle';
 
 // ────────────────────────────────────────────────────────────────────────────
 // BgColorPicker Component
@@ -11,12 +12,38 @@ import { Tooltip } from '../meshy/ui/Primitives';
 export function BgColorPicker({ value, onChange }) {
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef(null);
+  const panelRef = React.useRef(null);
+  const [popoverStyle, setPopoverStyle] = React.useState({
+    top: 'calc(100% + 8px)',
+    bottom: 'auto',
+    left: 0,
+    right: 'auto',
+    width: 140,
+    maxHeight: 'calc(100vh - 24px)',
+  });
   
   React.useEffect(() => {
     const h = e => { if (!ref.current?.contains(e.target)) setOpen(false); };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
   }, []);
+
+  React.useLayoutEffect(() => {
+    if (!open || !ref.current || !panelRef.current || typeof window === 'undefined') return undefined;
+
+    const updatePosition = () => {
+      setPopoverStyle(
+        getAnchoredPopoverStyle(ref.current, panelRef.current, {
+          preferredWidth: 140,
+          align: 'start',
+        }),
+      );
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    return () => window.removeEventListener('resize', updatePosition);
+  }, [open]);
   
   const current = BG_OPTIONS.find(o => o.id === value) ?? BG_OPTIONS[0];
   
@@ -36,12 +63,13 @@ export function BgColorPicker({ value, onChange }) {
         </button>
       </Tooltip>
       {open && (
-        <div style={{
-          position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 999,
-          width: 140, borderRadius: T.radius.md,
+        <div ref={panelRef} style={{
+          position: 'absolute', zIndex: 999,
+          borderRadius: T.radius.md,
           background: '#090915', border: '1px solid rgba(255,255,255,0.1)',
           boxShadow: '0 20px 50px rgba(0,0,0,0.7)', padding: 6,
-          display: 'flex', flexDirection: 'column', gap: 2,
+          display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto',
+          ...popoverStyle,
         }}>
           {BG_OPTIONS.map(opt => {
             const isActive = value === opt.id;
