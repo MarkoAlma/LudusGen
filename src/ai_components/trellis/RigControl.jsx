@@ -14,6 +14,7 @@ export function RigControl({ active, onToggle, rigged }) {
   return (
     <Tooltip text={rigged ? (active ? 'Hide rig skeleton' : 'Show rig skeleton') : 'Model not rigged yet'} side="bottom">
       <button
+        className="viewer-rig-control"
         onClick={rigged ? onToggle : undefined}
         style={{
           display: 'flex', alignItems: 'center', gap: 4,
@@ -27,9 +28,9 @@ export function RigControl({ active, onToggle, rigged }) {
         }}
       >
         <PersonStanding style={{ width: 12, height: 12 }} />
-        <span>Rig</span>
+        <span className="viewer-rig-control-label">Rig</span>
         {!rigged && (
-          <span style={{ fontSize: 8, fontWeight: 500, opacity: 0.6, marginLeft: 2 }}>
+          <span className="viewer-rig-control-note" style={{ fontSize: 8, fontWeight: 500, opacity: 0.6, marginLeft: 2 }}>
             not rigged
           </span>
         )}

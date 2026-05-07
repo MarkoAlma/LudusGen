@@ -57,6 +57,15 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
   const [leftOpen, setLeftOpen] = useState(true);
   useEffect(() => { setLeftOpen(isGlobalOpen); }, [isGlobalOpen]);
 
+  useEffect(() => {
+    document.documentElement.classList.add('ludus-3d-mobile-viewport');
+    document.body.classList.add('ludus-3d-mobile-viewport');
+    return () => {
+      document.documentElement.classList.remove('ludus-3d-mobile-viewport');
+      document.body.classList.remove('ludus-3d-mobile-viewport');
+    };
+  }, []);
+
   const [leftSecondaryOpen, setLeftSecondaryOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [refreshTrigger, setRefreshTrigger] = useState(0);

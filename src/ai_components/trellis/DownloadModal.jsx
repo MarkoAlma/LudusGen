@@ -1,5 +1,6 @@
 // trellis/DownloadModal.jsx
 import React, { useState, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Download, X, Loader2, Check, Box, Layers, Triangle, Printer } from "lucide-react";
 import * as THREE from "three";
 import { GLTFLoader }  from "three/addons/loaders/GLTFLoader.js";
@@ -140,16 +141,36 @@ const CSS = `
     background: rgba(2,2,10,0.82);
     backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     display: flex; align-items: center; justify-content: center;
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     animation: dlBackdropIn 0.18s ease;
   }
   .dl-modal-box {
-    width: 380px; border-radius: 18px;
+    width: min(380px, calc(100vw - 24px)); border-radius: 18px;
+    max-height: min(620px, calc(100dvh - 24px));
     background: rgba(12,10,28,0.98);
     border: 1px solid rgba(255,255,255,0.09);
     box-shadow: 0 32px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04);
     animation: dlModalIn 0.22s cubic-bezier(0.34,1.2,0.64,1);
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     font-family: "'SF Pro Text', -apple-system, system-ui, sans-serif";
+  }
+  .dl-modal-header {
+    background: rgba(12,10,28,0.98);
+  }
+  .dl-modal-file-name {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .dl-modal-body {
+    min-height: 0;
+  }
+  .dl-modal-footer {
+    flex-shrink: 0;
   }
   .dl-fmt-card {
     border-radius: 10px;
@@ -183,10 +204,57 @@ const CSS = `
     color: #3d3d5a;
     white-space: nowrap;
   }
+  @media (max-width: 650px) {
+    .dl-modal-backdrop {
+      align-items: flex-end;
+      padding: max(12px, env(safe-area-inset-top, 0px)) 0 0;
+    }
+    .dl-modal-box {
+      width: 100%;
+      max-height: min(620px, calc(100dvh - max(12px, env(safe-area-inset-top, 0px))));
+      border-radius: 18px 18px 0 0;
+      border-left: 0;
+      border-right: 0;
+      border-bottom: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .dl-modal-header {
+      flex-shrink: 0;
+      padding: 14px 16px 12px !important;
+    }
+    .dl-modal-body {
+      padding: 12px 12px 14px !important;
+      gap: 8px !important;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .dl-modal-footer {
+      padding: 0 12px max(16px, env(safe-area-inset-bottom, 0px)) !important;
+      padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+      padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .dl-fmt-card {
+      padding: 10px 11px;
+      gap: 9px;
+      min-height: 64px;
+    }
+    .dl-tag { display: none; }
+  }
+  @media (max-width: 380px) {
+    .dl-modal-box {
+      max-height: calc(100dvh - max(8px, env(safe-area-inset-top, 0px)));
+    }
+    .dl-fmt-card {
+      padding: 9px 10px;
+      min-height: 60px;
+    }
+  }
 `;
 
 // ── Component ─────────────────────────────────────────────────────────────────
-export default function DownloadModal({ isOpen, onClose, glbBlobUrl, scene, filename, color }) {
+export default function DownloadModal({ isOpen, onClose, glbBlobUrl, filename, color }) {
   const [downloading, setDownloading] = useState(null);
   const [done,        setDone]        = useState(null);
   const accent = color ?? "#a78bfa";
@@ -219,14 +287,14 @@ export default function DownloadModal({ isOpen, onClose, glbBlobUrl, scene, file
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <>
       <style>{CSS}</style>
       <div className="dl-modal-backdrop" onClick={onClose}>
         <div className="dl-modal-box" onClick={(e) => e.stopPropagation()}>
 
           {/* Header */}
-          <div style={{
+          <div className="dl-modal-header" style={{
             padding: "16px 18px 14px",
             borderBottom: "1px solid rgba(255,255,255,0.06)",
             display: "flex", alignItems: "center", gap: 10,
@@ -243,7 +311,7 @@ export default function DownloadModal({ isOpen, onClose, glbBlobUrl, scene, file
               <p style={{ margin: 0, color: "#e5e7eb", fontSize: 13, fontWeight: 700, letterSpacing: "-0.02em" }}>
                 Download format
               </p>
-              <p style={{ margin: "1px 0 0", color: "#272745", fontSize: 9, fontFamily: "'SF Mono', monospace" }}>
+              <p className="dl-modal-file-name" style={{ margin: "1px 0 0", color: "#272745", fontSize: 9, fontFamily: "'SF Mono', monospace" }}>
                 {filename ?? "3D model"}
               </p>
             </div>
@@ -261,7 +329,7 @@ export default function DownloadModal({ isOpen, onClose, glbBlobUrl, scene, file
           </div>
 
           {/* Format grid */}
-          <div style={{ padding: "14px 14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
+          <div className="dl-modal-body" style={{ padding: "14px 14px 16px", display: "flex", flexDirection: "column", gap: 6 }}>
             {FORMATS.map((fmt) => {
               const Icon     = fmt.icon;
               const isActive = downloading === fmt.id;
@@ -338,7 +406,7 @@ export default function DownloadModal({ isOpen, onClose, glbBlobUrl, scene, file
             })}
           </div>
 
-          <div style={{
+          <div className="dl-modal-footer" style={{
             padding: "0 14px 14px",
             color: "#161625", fontSize: 8.5,
             fontFamily: "'SF Mono', monospace", textAlign: "center",
@@ -348,6 +416,7 @@ export default function DownloadModal({ isOpen, onClose, glbBlobUrl, scene, file
 
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

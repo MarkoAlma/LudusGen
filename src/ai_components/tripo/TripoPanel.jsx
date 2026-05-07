@@ -493,7 +493,6 @@ const CSS = `
   .tp-side-shell::after { content:''; position:absolute; inset:0; pointer-events:none; z-index:1; background:linear-gradient(180deg,rgba(255,255,255,0.03),transparent 16%,transparent 84%,rgba(255,255,255,0.02)); opacity:0.32; }
   .tp-mode-rail { position:relative; z-index:4; width:80px; flex:0 0 80px; display:flex; flex-direction:column; align-items:center; gap:12px; padding:16px 10px; border-right:1px solid rgba(255,255,255,0.08); background:rgba(7,9,18,0.42); box-shadow:none; backdrop-filter:blur(18px); }
   .tp-mode-rail::after { content:''; position:absolute; right:-1px; top:20px; bottom:20px; width:1px; background:rgba(255,255,255,0.08); pointer-events:none; box-shadow:none; }
-  .tp-rail-brand { width:46px; height:46px; border-radius:16px; display:flex; align-items:center; justify-content:center; color:rgba(248,250,252,0.82); font-size:10px; font-weight:950; letter-spacing:0.12em; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.10); box-shadow:none; }
   .tp-rail-list { width:100%; display:flex; flex-direction:column; align-items:center; gap:12px; }
   .tp-rail-btn { width:54px; min-height:60px; border:1px solid rgba(255,255,255,0.06); border-radius:18px; background:rgba(255,255,255,0.03); color:rgba(203,213,225,0.58); cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; position:relative; overflow:hidden; transition:background 0.2s,border-color 0.2s,color 0.2s; box-shadow:none; }
   .tp-rail-btn::before { content:''; position:absolute; left:0; top:12px; bottom:12px; width:2px; border-radius:99px; background:var(--tp-mode-a,#8a2be2); opacity:0; transform:scaleY(0.4); transition:opacity 0.18s,transform 0.18s; box-shadow:none; }
@@ -534,13 +533,12 @@ const CSS = `
   .tp-scroll { scrollbar-width:thin; scrollbar-color:rgba(255,255,255,0.16) transparent; }
   .tp-scroll::-webkit-scrollbar { width:4px; }
   .tp-scroll::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.16); border-radius:999px; }
-  /* Mobile: keep the rail compact */
-  @media (max-width: 640px) {
-    .tp-mode-rail { width:64px; flex-basis:64px; padding:12px 7px; }
-    .tp-rail-brand { width:40px; height:40px; border-radius:14px; }
-    .tp-rail-btn { width:46px; min-height:46px; border-radius:16px; }
-    .tp-rail-btn .lbl { display:none; }
-  }
+    /* Mobile: keep the rail compact */
+    @media (max-width: 640px) {
+      .tp-mode-rail { width:64px; flex-basis:64px; padding:12px 7px; }
+      .tp-rail-btn { width:46px; min-height:46px; border-radius:16px; }
+      .tp-rail-btn .lbl { display:none; }
+    }
   .tp-switch { width:36px;height:20px;border-radius:10px;position:relative;transition:background 0.2s,border-color 0.2s,box-shadow 0.2s;flex-shrink:0;cursor:pointer; }
   .tp-switch::after { content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform 0.2s;box-shadow:0 1px 4px rgba(0,0,0,0.4); }
   .tp-switch.on::after { transform:translateX(16px); }
@@ -1913,7 +1911,23 @@ const CSS = `
       padding-right:8px !important;
     }
     .tp-viewport {
-      min-height:clamp(260px, calc(100dvh - 108px), 100%) !important;
+      min-height:0 !important;
+      overflow:hidden !important;
+    }
+    .tp-selected-history-preview {
+      width:84px !important;
+      right:max(8px, env(safe-area-inset-right, 0px)) !important;
+      bottom:10px !important;
+      border-radius:16px !important;
+    }
+    .tp-selected-history-preview .tp-selected-preview-name,
+    .tp-selected-history-preview .tp-selected-preview-status {
+      display:none !important;
+    }
+    .tp-selected-history-preview .tp-selected-preview-badge {
+      padding:3px 5px !important;
+      font-size:6px !important;
+      letter-spacing:0.08em !important;
     }
     .tp-side-shell {
       width:100% !important;
@@ -2019,6 +2033,10 @@ const CSS = `
     .tp-mobile-top-hud button {
       min-height:36px !important;
     }
+    .tp-selected-history-preview {
+      width:76px !important;
+      bottom:8px !important;
+    }
   }
 
   @media (max-width: 650px) {
@@ -2094,7 +2112,6 @@ const CSS = `
       scrollbar-width:none;
     }
     .tp-mode-rail::-webkit-scrollbar { display:none; }
-    .tp-rail-brand { display:none !important; }
     .tp-rail-list { gap:4px !important; }
     .tp-rail-btn {
       width:44px !important;
@@ -2674,6 +2691,15 @@ export default function TripoPanel({
   const { user, refreshCredits } = useContext(MyUserContext);
   const userCredits = user?.credits ?? 0;
 
+  useEffect(() => {
+    document.documentElement.classList.add('ludus-3d-mobile-viewport');
+    document.body.classList.add('ludus-3d-mobile-viewport');
+    return () => {
+      document.documentElement.classList.remove('ludus-3d-mobile-viewport');
+      document.body.classList.remove('ludus-3d-mobile-viewport');
+    };
+  }, []);
+
   // ── responsive breakpoints ──────────────────────────────────────────
   const isMobile640 = useMediaQuery("(max-width: 640px)");
   const isTablet1024 = useMediaQuery("(max-width: 1024px)");
@@ -2684,6 +2710,7 @@ export default function TripoPanel({
     registerPanel,
     unregisterPanel,
     togglePanel,
+    setPanelOpen,
   } = useStudioPanels();
   const isMobile = ctxMobile || isMobile640;
   const isTablet = ctxTablet || isTablet1024;
@@ -2971,6 +2998,11 @@ export default function TripoPanel({
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(false);
   const [leftSecondaryOpen, setLeftSecondaryOpen] = useState(true);
+  const closeMobileHistoryPanel = useCallback(() => {
+    if (!isMobile) return;
+    setRightOpen(false);
+    setPanelOpen?.('R', false);
+  }, [isMobile, setPanelOpen]);
 
   // model name (optional — auto-filled from first 2 prompt words if empty)
   const [modelName, setModelName] = useState("");
@@ -7203,12 +7235,11 @@ export default function TripoPanel({
       mobilePanelControlsTop="calc(env(safe-area-inset-top, 0px) + 60px)"
       overlay={isMobile}
       leftSidebar={globalSidebar}
-      leftSecondarySidebar={
-        <div className="tp-side-shell h-full overflow-hidden backdrop-blur-3xl">
-          <div className="tp-mode-rail">
-            <div className="tp-rail-brand">3D</div>
-            <div className="tp-rail-list">
-              {NAV.map((n) => {
+        leftSecondarySidebar={
+          <div className="tp-side-shell h-full overflow-hidden backdrop-blur-3xl">
+            <div className="tp-mode-rail">
+              <div className="tp-rail-list">
+                {NAV.map((n) => {
                 const Icon = n.icon;
                 return (
                   <Tooltip key={n.id} text={n.label} side="right">
@@ -8168,6 +8199,7 @@ export default function TripoPanel({
               onReuse={reuse}
               onHistoryLoad={onHistoryLoad}
               onDownload={async (i) => {
+                closeMobileHistoryPanel();
                 if (isImageHistoryItem(i)) {
                   try {
                     await downloadImageHistoryZip(
@@ -8480,6 +8512,7 @@ function TripoWorkspaceWrapper({
                 lightMode={lightMode}
                 showGrid={showGrid}
                 modelUrl={modelUrl}
+                mobileGestureControls={true}
                 onSegmentProcessing={setSegmentProcessing}
                 lightStrength={lStr}
                 lightRotation={lRot}
@@ -8964,7 +8997,7 @@ function SelectedHistoryPreview({
             openImagePopup();
           }
         }}
-        className={`${canOpenImagePopup ? "pointer-events-auto cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-cyan-300/60" : "pointer-events-none"} absolute bottom-4 right-4 z-[70] aspect-square w-32 overflow-hidden rounded-[1.25rem] border bg-[#07070f]/90 backdrop-blur-xl sm:w-36`}
+        className={`${canOpenImagePopup ? "pointer-events-auto cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-cyan-300/60" : "pointer-events-none"} tp-selected-history-preview absolute bottom-4 right-4 z-[70] aspect-square w-32 overflow-hidden rounded-[1.25rem] border bg-[#07070f]/90 backdrop-blur-xl sm:w-36`}
         style={{
           borderColor: border,
           boxShadow: `0 16px 38px rgba(0,0,0,0.5), 0 0 30px ${aura}`,
@@ -9028,7 +9061,7 @@ function SelectedHistoryPreview({
 
           <div className="absolute inset-x-0 top-0 flex items-center justify-between px-2 py-2">
             <span
-              className="rounded-full px-2 py-1 text-[7px] font-black uppercase tracking-[0.14em] text-white"
+              className="tp-selected-preview-badge rounded-full px-2 py-1 text-[7px] font-black uppercase tracking-[0.14em] text-white"
               style={{
                 background: `${color}33`,
                 border: `1px solid ${color}66`,
@@ -9037,7 +9070,7 @@ function SelectedHistoryPreview({
               Selected
             </span>
             <span
-              className="rounded-full px-2 py-1 text-[7px] font-black uppercase tracking-[0.14em] text-white/90"
+              className="tp-selected-preview-badge rounded-full px-2 py-1 text-[7px] font-black uppercase tracking-[0.14em] text-white/90"
               style={{
                 background: "rgba(0,0,0,0.55)",
                 border: `1px solid ${color}4d`,
@@ -9048,11 +9081,11 @@ function SelectedHistoryPreview({
           </div>
 
           <div className="absolute inset-x-0 bottom-0 px-2.5 pb-2.5">
-            <div className="truncate text-[10px] font-black tracking-[0.01em] text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.7)]">
+            <div className="tp-selected-preview-name truncate text-[10px] font-black tracking-[0.01em] text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.7)]">
               {displayName}
             </div>
             <div
-              className="mt-1 flex items-center gap-1.5 text-[7px] font-black uppercase tracking-[0.12em]"
+              className="tp-selected-preview-status mt-1 flex items-center gap-1.5 text-[7px] font-black uppercase tracking-[0.12em]"
               style={{ color: `${statusColor}db` }}
             >
               <span

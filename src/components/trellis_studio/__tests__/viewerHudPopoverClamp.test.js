@@ -8,12 +8,22 @@ const lightingSource = readFileSync(resolve(__dirname, "../../../ai_components/m
 const bgPickerSource = readFileSync(resolve(__dirname, "../../../ai_components/trellis/BgColorPicker.jsx"), "utf8");
 const wireSource = readFileSync(resolve(__dirname, "../../../ai_components/trellis/WireframeControl.jsx"), "utf8");
 const helperSource = readFileSync(resolve(__dirname, "../../../ai_components/shared/getAnchoredPopoverStyle.js"), "utf8");
+const appCssSource = readFileSync(resolve(__dirname, "../../../App.css"), "utf8");
 
 assert(
   lightingSource.includes("getAnchoredPopoverStyle") &&
     lightingSource.includes("useLayoutEffect") &&
     lightingSource.includes("align: 'end'"),
   "LightingControls should clamp its popover inside the viewport instead of letting it spill off-screen",
+);
+
+assert(
+  lightingSource.includes('className="viewer-light-control"') &&
+    lightingSource.includes('className="viewer-light-toggle"') &&
+    lightingSource.includes('className="viewer-light-popover"') &&
+    appCssSource.includes(".ludus-3d-mobile-viewport .viewer-light-popover") &&
+    appCssSource.includes("position: fixed !important"),
+  "LightingControls should have scoped mobile hooks so its settings panel opens above the Trellis/Tripo HUD instead of being clipped",
 );
 
 assert(

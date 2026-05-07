@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { applySegmentHighlight, applyViewMode } from "../threeHelpers.js";
+import { applySegmentHighlight, applyViewMode, applyWireframeOverlay } from "../threeHelpers.js";
 
 function createSegmentState() {
   const scene = new THREE.Scene();
@@ -75,4 +75,26 @@ function firstMaterial(material) {
 
   assert.equal(state.dirtyCount, dirtyAfterViewMode, "Segment highlight should be a no-op when no real model is mounted");
   assert.equal(state._segmentMats?.size ?? 0, 0, "No placeholder segment material cache should be created");
+}
+
+{
+  const state = createSegmentState();
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(" "));
+
+  try {
+    applyWireframeOverlay(state, true, 0.22, "0xbd8f8f");
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  const overlay = state.mesh.children.find((child) => child.userData.isWireframeOverlay);
+  assert.ok(overlay, "Wireframe overlay should be created");
+  assert.equal(overlay.material.color.getHex(), 0xbd8f8f, "0x-prefixed color strings should be applied as hex colors");
+  assert.equal(
+    warnings.some((message) => message.includes("THREE.Color: Unknown color")),
+    false,
+    "0x-prefixed color strings should not trigger THREE.Color unknown color warnings",
+  );
 }

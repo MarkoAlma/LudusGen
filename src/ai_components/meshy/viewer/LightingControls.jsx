@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
-import { Sun, Eye, Sparkles, RefreshCw, RotateCcw, Grid } from 'lucide-react';
+import { createPortal } from "react-dom";
+import { Sun, Eye, Sparkles, RefreshCw, RotateCcw, Grid, SlidersHorizontal } from 'lucide-react';
 import { IconBtn, Tooltip } from '../ui/Primitives';
 import { getAnchoredPopoverStyle } from '../../shared/getAnchoredPopoverStyle';
 
@@ -16,7 +17,12 @@ function MiniSlider({ label, value, min, max, step, onChange, color, display }) 
           position: 'absolute', left: 0, top: 0, height: '100%', borderRadius: 3,
           background: `linear-gradient(90deg,${color},#8b5cf6)`, width: `${pct}%`, pointerEvents: 'none',
         }} />
-        <input type="range" min={min} max={max} step={step} value={value}
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
           onChange={(e) => onChange(Number(e.target.value))}
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', margin: 0 }}
         />
@@ -34,7 +40,7 @@ function PopoverToggle({ label, sub, icon, value, onChange, color }) {
         </p>
         {sub && <p style={{ color: '#4b5563', fontSize: 9, margin: 0 }}>{sub}</p>}
       </div>
-      <button onClick={() => onChange(!value)} style={{
+      <button type="button" onClick={() => onChange(!value)} style={{
         position: 'relative', width: 36, height: 20, borderRadius: 10, flexShrink: 0,
         cursor: 'pointer', border: 'none',
         background: value ? color : 'rgba(255,255,255,0.1)', transition: 'background 0.2s',
@@ -53,7 +59,7 @@ function ColorDots({ colors, value, onChange, accentColor }) {
     <div style={{ display: 'flex', gap: 6, marginTop: 6, alignItems: 'center', flexWrap: 'wrap' }}>
       {colors.map((c) => (
         <Tooltip key={c.hex} text={c.label} side="top">
-          <button onClick={() => onChange(c.hex)} style={{
+          <button type="button" onClick={() => onChange(c.hex)} style={{
             width: 18, height: 18, borderRadius: '50%', border: 'none',
             background: c.hex, cursor: 'pointer', flexShrink: 0,
             outline: value === c.hex ? `2px solid ${accentColor}` : '2px solid transparent',
@@ -61,7 +67,7 @@ function ColorDots({ colors, value, onChange, accentColor }) {
           }} />
         </Tooltip>
       ))}
-      <Tooltip text="Egyéni szín" side="top">
+      <Tooltip text="Custom color" side="top">
         <label style={{ cursor: 'pointer', position: 'relative', width: 18, height: 18, flexShrink: 0 }}>
           <div style={{
             width: 18, height: 18, borderRadius: '50%', background: value,
@@ -69,8 +75,12 @@ function ColorDots({ colors, value, onChange, accentColor }) {
             outline: !colors.some((c) => c.hex === value) ? `2px solid ${accentColor}` : '2px solid transparent',
             outlineOffset: 2,
           }} />
-          <input type="color" value={value} onChange={(e) => onChange(e.target.value)}
-            style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }} />
+          <input
+            type="color"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }}
+          />
         </label>
       </Tooltip>
     </div>
@@ -97,14 +107,17 @@ function InlineColorRow({ label, value, onChange, accentColor }) {
           border: `2px solid ${accentColor}40`,
           boxShadow: `0 0 6px ${value}60`,
         }} />
-        <input type="color" value={value} onChange={(e) => onChange(e.target.value)}
-          style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }} />
+        <input
+          type="color"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }}
+        />
       </label>
     </div>
   );
 }
 
-// ─── Main component ───────────────────────────────────────────────────────────
 export default function LightingControls({
   viewMode,
   lightMode, setLightMode,
@@ -121,6 +134,10 @@ export default function LightingControls({
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const panelRef = useRef(null);
+  const isCompactViewerControl =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 650px)').matches;
   const [popoverStyle, setPopoverStyle] = useState({
     top: 'calc(100% + 8px)',
     bottom: 'auto',
@@ -131,13 +148,16 @@ export default function LightingControls({
   });
 
   useEffect(() => {
-    const h = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const h = (e) => {
+      if (ref.current?.contains(e.target) || panelRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
   }, []);
 
   useLayoutEffect(() => {
-    if (!open) return undefined;
+    if (!open || !ref.current || !panelRef.current || typeof window === 'undefined') return undefined;
 
     const updatePosition = () => {
       setPopoverStyle(
@@ -156,176 +176,230 @@ export default function LightingControls({
   const sceneLightingActive = viewMode === 'normal';
 
   const MODES = [
-    { id: 'studio',   icon: <Sun />,      tip: 'Studio' },
-    { id: 'outdoor',  icon: <Eye />,      tip: 'Outdoor' },
+    { id: 'studio', icon: <Sun />, tip: 'Studio' },
+    { id: 'outdoor', icon: <Eye />, tip: 'Outdoor' },
     { id: 'dramatic', icon: <Sparkles />, tip: 'Dramatic' },
   ];
 
   const DRAMATIC_COLORS = [
-    { hex: '#4400ff', label: 'Lila' },
-    { hex: '#ff3300', label: 'Piros' },
-    { hex: '#ff8800', label: 'Narancs' },
-    { hex: '#00aaff', label: 'Kék' },
-    { hex: '#00ff88', label: 'Zöld' },
+    { hex: '#4400ff', label: 'Purple' },
+    { hex: '#ff3300', label: 'Red' },
+    { hex: '#ff8800', label: 'Orange' },
+    { hex: '#00aaff', label: 'Blue' },
+    { hex: '#00ff88', label: 'Green' },
   ];
 
-  return (
-    <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 3 }} ref={ref}>
+  const GRID_PRESETS = [
+    { label: 'Sotet', c1: '#1e1e3a', c2: '#111128' },
+    { label: 'Szurke', c1: '#333333', c2: '#1a1a1a' },
+    { label: 'Feher', c1: '#cccccc', c2: '#999999' },
+    { label: 'Zold', c1: '#0a2a0a', c2: '#051505' },
+  ];
 
-      {/* Mode buttons — only in normal/rgb mode */}
+  const handleResetAll = () => {
+    setLightStrength(1);
+    setLightRotation(0);
+    setLightElevation(45);
+    setLightAutoRotate(false);
+    setLightAutoRotateSpeed(0.5);
+    setDramaticColor('#4400ff');
+    setGridColor1('#1e1e3a');
+    setGridColor2('#111128');
+  };
+
+  const lightingPanel = (
+    <div className="viewer-light-popover" ref={panelRef} style={{
+      position: 'absolute', top: 'calc(100% + 8px)', bottom: 'auto', zIndex: 9999,
+      borderRadius: 14, overflowY: 'auto',
+      background: '#0f0f23', border: '1px solid rgba(255,255,255,0.12)',
+      boxShadow: '0 16px 48px rgba(0,0,0,0.6)', padding: 14,
+      ...popoverStyle,
+    }}>
+      {sceneLightingActive ? (
+        <>
+          <SectionHead icon={<Sun />} label="Scene Lighting" color={color} />
+          <MiniSlider
+            label="Strength"
+            min={0.1}
+            max={3}
+            step={0.05}
+            value={lightStrength}
+            onChange={setLightStrength}
+            color={color}
+            display={`${lightStrength.toFixed(2)}x`}
+          />
+          <MiniSlider
+            label="Rotation"
+            min={0}
+            max={360}
+            step={1}
+            value={lightRotation}
+            onChange={setLightRotation}
+            color={color}
+            display={`${lightRotation}deg`}
+          />
+          <MiniSlider
+            label="Elevation"
+            min={-90}
+            max={90}
+            step={1}
+            value={lightElevation ?? 45}
+            onChange={setLightElevation}
+            color={color}
+            display={`${lightElevation ?? 45}deg`}
+          />
+          <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
+            {[0, 90, 180, 270].map((deg) => (
+              <button key={deg} type="button" onClick={() => setLightRotation(deg)} style={{
+                flex: 1, padding: '4px 0', borderRadius: 7, fontSize: 10, fontWeight: 700,
+                border: 'none', cursor: 'pointer', transition: 'all 0.15s',
+                background: lightRotation === deg ? `${color}30` : 'rgba(255,255,255,0.05)',
+                color: lightRotation === deg ? color : '#6b7280',
+                outline: lightRotation === deg ? `1px solid ${color}50` : '1px solid rgba(255,255,255,0.06)',
+              }}>{deg}deg</button>
+            ))}
+          </div>
+          <PopoverToggle
+            label="Auto-Rotate Light"
+            sub="Forgo megvilagitas"
+            icon={<RefreshCw style={{ width: 11, height: 11 }} />}
+            value={lightAutoRotate}
+            onChange={setLightAutoRotate}
+            color={color}
+          />
+          {lightAutoRotate && (
+            <div style={{ marginTop: 10 }}>
+              <MiniSlider
+                label="Speed"
+                min={0.1}
+                max={3}
+                step={0.1}
+                value={lightAutoRotateSpeed}
+                onChange={setLightAutoRotateSpeed}
+                color={color}
+                display={`${lightAutoRotateSpeed.toFixed(1)}x`}
+              />
+            </div>
+          )}
+          {lightMode === 'dramatic' && (
+            <>
+              <Divider />
+              <span style={{ color: '#9ca3af', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Dramatic szin
+              </span>
+              <ColorDots
+                colors={DRAMATIC_COLORS}
+                value={dramaticColor ?? '#4400ff'}
+                onChange={setDramaticColor}
+                accentColor={color}
+              />
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, cursor: 'pointer' }}>
+                <div style={{
+                  width: 28, height: 28, borderRadius: 7, flexShrink: 0,
+                  background: dramaticColor ?? '#4400ff',
+                  border: `2px solid ${color}50`,
+                  boxShadow: `0 0 10px ${dramaticColor ?? '#4400ff'}70`,
+                  position: 'relative',
+                }}>
+                  <input
+                    type="color"
+                    value={dramaticColor ?? '#4400ff'}
+                    onChange={(e) => setDramaticColor(e.target.value)}
+                    style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }}
+                  />
+                </div>
+                <span style={{ color: '#6b7280', fontSize: 10, fontWeight: 700, fontFamily: 'monospace', letterSpacing: '0.05em' }}>
+                  {(dramaticColor ?? '#4400ff').toUpperCase()}
+                </span>
+                <span style={{ marginLeft: 'auto', color: '#4b5563', fontSize: 9, fontWeight: 600 }}>RGB</span>
+              </label>
+            </>
+          )}
+          <Divider />
+        </>
+      ) : (
+        <div style={{
+          marginBottom: 12, padding: '7px 10px', borderRadius: 9,
+          background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)',
+        }}>
+          <p style={{ color: '#4b5563', fontSize: 10, margin: 0, lineHeight: 1.5 }}>
+            Scene lighting csak <span style={{ color: '#6b7280', fontWeight: 700 }}>RGB</span> modban elerheto.
+          </p>
+        </div>
+      )}
+
+      <SectionHead icon={<Grid />} label="Grid Szin" color={color} />
+      <InlineColorRow label="Fovonalak" value={gridColor1} onChange={setGridColor1} accentColor={color} />
+      <InlineColorRow label="Racsok" value={gridColor2} onChange={setGridColor2} accentColor={color} />
+
+      <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
+        {GRID_PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            onClick={() => { setGridColor1(p.c1); setGridColor2(p.c2); }}
+            style={{
+              flex: 1, padding: '4px 0', borderRadius: 7, fontSize: 9, fontWeight: 700,
+              border: 'none', cursor: 'pointer',
+              background: gridColor1 === p.c1 ? `${color}30` : 'rgba(255,255,255,0.05)',
+              color: gridColor1 === p.c1 ? color : '#6b7280',
+              outline: gridColor1 === p.c1 ? `1px solid ${color}50` : '1px solid rgba(255,255,255,0.06)',
+            }}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      <Divider />
+
+      <button
+        type="button"
+        onClick={handleResetAll}
+        style={{
+          width: '100%', padding: '6px 0', borderRadius: 9,
+          fontSize: 10, fontWeight: 700, cursor: 'pointer', border: 'none',
+          background: 'rgba(255,255,255,0.04)', color: '#6b7280',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, transition: 'all 0.15s',
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.color = '#d1d5db'; e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = '#6b7280'; e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; }}
+      >
+        <RotateCcw style={{ width: 10, height: 10 }} /> Reset All
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="viewer-light-control" style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 3 }} ref={ref}>
       {sceneLightingActive && MODES.map((l) => (
-        <IconBtn key={l.id} icon={l.icon} tip={l.tip} active={lightMode === l.id}
-          color={color} onClick={() => setLightMode(l.id)} side="bottom" />
+        <IconBtn
+          key={l.id}
+          icon={l.icon}
+          tip={l.tip}
+          active={lightMode === l.id}
+          color={color}
+          onClick={() => setLightMode(l.id)}
+          side="bottom"
+        />
       ))}
 
-      <Tooltip text="Lighting beállítások" side="bottom">
-        <button onClick={() => setOpen((o) => !o)} style={{
+      <Tooltip text="Lighting beallitasok" side="bottom">
+        <button type="button" className="viewer-light-toggle" onClick={() => setOpen((o) => !o)} style={{
           width: 28, height: 28, borderRadius: 8, border: 'none', cursor: 'pointer',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: open ? `${color}28` : 'rgba(255,255,255,0.04)',
           color: open ? color : '#6b7280',
           outline: open ? `1px solid ${color}50` : '1px solid rgba(255,255,255,0.06)',
           fontSize: 13, transition: 'all 0.15s',
-        }}>⚙</button>
+        }}>
+          <SlidersHorizontal style={{ width: 14, height: 14 }} />
+        </button>
       </Tooltip>
 
-      {open && (
-        <div ref={panelRef} style={{
-          position: 'absolute', top: 'calc(100% + 8px)', bottom: 'auto', zIndex: 9999,
-          borderRadius: 14, overflowY: 'auto',
-          background: '#0f0f23', border: '1px solid rgba(255,255,255,0.12)',
-          boxShadow: '0 16px 48px rgba(0,0,0,0.6)', padding: 14,
-          ...popoverStyle,
-        }}>
-
-          {/* ── Scene Lighting ── */}
-          {sceneLightingActive ? (
-            <>
-              <SectionHead icon={<Sun />} label="Scene Lighting" color={color} />
-              <MiniSlider label="Strength" min={0.1} max={3} step={0.05}
-                value={lightStrength} onChange={setLightStrength}
-                color={color} display={`${lightStrength.toFixed(2)}×`} />
-              <MiniSlider label="Rotation" min={0} max={360} step={1}
-                value={lightRotation} onChange={setLightRotation}
-                color={color} display={`${lightRotation}°`} />
-              <MiniSlider label="Elevation" min={-90} max={90} step={1}
-                value={lightElevation ?? 45} onChange={setLightElevation}
-                color={color} display={`${lightElevation ?? 45}°`} />
-              <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
-                {[0, 90, 180, 270].map((deg) => (
-                  <button key={deg} onClick={() => setLightRotation(deg)} style={{
-                    flex: 1, padding: '4px 0', borderRadius: 7, fontSize: 10, fontWeight: 700,
-                    border: 'none', cursor: 'pointer', transition: 'all 0.15s',
-                    background: lightRotation === deg ? `${color}30` : 'rgba(255,255,255,0.05)',
-                    color: lightRotation === deg ? color : '#6b7280',
-                    outline: lightRotation === deg ? `1px solid ${color}50` : '1px solid rgba(255,255,255,0.06)',
-                  }}>{deg}°</button>
-                ))}
-              </div>
-              <PopoverToggle
-                label="Auto-Rotate Light" sub="Forgó megvilágítás"
-                icon={<RefreshCw style={{ width: 11, height: 11 }} />}
-                value={lightAutoRotate} onChange={setLightAutoRotate} color={color}
-              />
-              {lightAutoRotate && (
-                <div style={{ marginTop: 10 }}>
-                  <MiniSlider label="Speed" min={0.1} max={3} step={0.1}
-                    value={lightAutoRotateSpeed} onChange={setLightAutoRotateSpeed}
-                    color={color} display={`${lightAutoRotateSpeed.toFixed(1)}×`} />
-                </div>
-              )}
-              {lightMode === 'dramatic' && (
-                <>
-                  <Divider />
-                  <span style={{ color: '#9ca3af', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Dramatic szín
-                  </span>
-                  <ColorDots colors={DRAMATIC_COLORS} value={dramaticColor ?? '#4400ff'}
-                    onChange={setDramaticColor} accentColor={color} />
-                  {/* Full RGB picker row */}
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, cursor: 'pointer' }}>
-                    <div style={{
-                      width: 28, height: 28, borderRadius: 7, flexShrink: 0,
-                      background: dramaticColor ?? '#4400ff',
-                      border: `2px solid ${color}50`,
-                      boxShadow: `0 0 10px ${dramaticColor ?? '#4400ff'}70`,
-                      position: 'relative',
-                    }}>
-                      <input
-                        type="color"
-                        value={dramaticColor ?? '#4400ff'}
-                        onChange={(e) => setDramaticColor(e.target.value)}
-                        style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' }}
-                      />
-                    </div>
-                    <span style={{ color: '#6b7280', fontSize: 10, fontWeight: 700, fontFamily: 'monospace', letterSpacing: '0.05em' }}>
-                      {(dramaticColor ?? '#4400ff').toUpperCase()}
-                    </span>
-                    <span style={{ marginLeft: 'auto', color: '#4b5563', fontSize: 9, fontWeight: 600 }}>RGB</span>
-                  </label>
-                </>
-              )}
-              <Divider />
-            </>
-          ) : (
-            <>
-              <div style={{
-                marginBottom: 12, padding: '7px 10px', borderRadius: 9,
-                background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)',
-              }}>
-                <p style={{ color: '#4b5563', fontSize: 10, margin: 0, lineHeight: 1.5 }}>
-                  Scene lighting csak <span style={{ color: '#6b7280', fontWeight: 700 }}>RGB</span> módban elérhető.
-                </p>
-              </div>
-            </>
-          )}
-
-          {/* ── Grid Colors ── */}
-          <SectionHead icon={<Grid />} label="Grid Szín" color={color} />
-          <InlineColorRow label="Fővonalak" value={gridColor1} onChange={setGridColor1} accentColor={color} />
-          <InlineColorRow label="Rácsok" value={gridColor2} onChange={setGridColor2} accentColor={color} />
-
-          {/* Quick presets */}
-          <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
-            {[
-              { label: 'Sötét', c1: '#1e1e3a', c2: '#111128' },
-              { label: 'Szürke', c1: '#333333', c2: '#1a1a1a' },
-              { label: 'Fehér', c1: '#cccccc', c2: '#999999' },
-              { label: 'Zöld', c1: '#0a2a0a', c2: '#051505' },
-            ].map((p) => (
-              <button key={p.label}
-                onClick={() => { setGridColor1(p.c1); setGridColor2(p.c2); }}
-                style={{
-                  flex: 1, padding: '4px 0', borderRadius: 7, fontSize: 9, fontWeight: 700,
-                  border: 'none', cursor: 'pointer',
-                  background: gridColor1 === p.c1 ? `${color}30` : 'rgba(255,255,255,0.05)',
-                  color: gridColor1 === p.c1 ? color : '#6b7280',
-                  outline: gridColor1 === p.c1 ? `1px solid ${color}50` : '1px solid rgba(255,255,255,0.06)',
-                }}>{p.label}</button>
-            ))}
-          </div>
-
-          <Divider />
-
-          {/* Reset */}
-          <button onClick={() => {
-            setLightStrength(1); setLightRotation(0); setLightElevation(45);
-            setLightAutoRotate(false); setLightAutoRotateSpeed(0.5);
-            setDramaticColor('#4400ff');
-            setGridColor1('#1e1e3a'); setGridColor2('#111128');
-          }} style={{
-            width: '100%', padding: '6px 0', borderRadius: 9,
-            fontSize: 10, fontWeight: 700, cursor: 'pointer', border: 'none',
-            background: 'rgba(255,255,255,0.04)', color: '#6b7280',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, transition: 'all 0.15s',
-          }}
-            onMouseEnter={(e) => { e.currentTarget.style.color = '#d1d5db'; e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.color = '#6b7280'; e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; }}
-          >
-            <RotateCcw style={{ width: 10, height: 10 }} /> Reset All
-          </button>
-        </div>
-      )}
+      {open && (isCompactViewerControl && typeof document !== 'undefined'
+        ? createPortal(lightingPanel, document.body)
+        : lightingPanel)}
     </div>
   );
 }
