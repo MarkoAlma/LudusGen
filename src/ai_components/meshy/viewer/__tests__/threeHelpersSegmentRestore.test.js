@@ -76,5 +76,3 @@ function firstMaterial(material) {
   assert.equal(state.dirtyCount, dirtyAfterViewMode, "Segment highlight should be a no-op when no real model is mounted");
   assert.equal(state._segmentMats?.size ?? 0, 0, "No placeholder segment material cache should be created");
 }
-
-console.log("threeHelpers segment restore assertions passed");

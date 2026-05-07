@@ -36,5 +36,3 @@ import { armPostLoadWakeWindow } from "../threeHelpers.js";
   globalThis.requestAnimationFrame = originalRaf;
   globalThis.cancelAnimationFrame = originalCancel;
 }
-
-console.log("threeViewer post-load wake assertions passed");

@@ -48,5 +48,3 @@ assert.deepEqual(
   filterTripoReferenceImagesForPolicy([readyA, readyB], getTripoGenerateImageInputPolicy("flux.1_dev")),
   [],
 );
-
-console.log("tripoImageGenerationConfig assertions passed");

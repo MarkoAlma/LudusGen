@@ -49,5 +49,3 @@ assert.equal(
   false,
   "ThreeViewer should stay decoupled from StudioLayout motion values so sidebar animations do not invalidate WebGL frames",
 );
-
-console.log("threeViewer model lifecycle assertions passed");

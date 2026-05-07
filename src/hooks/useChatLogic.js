@@ -271,7 +271,6 @@ export function useChatLogic(selectedModel, userId, getIdToken, onModelChange, i
           if (sessionModelId && sessionModelId !== selectedModelRef.current?.id) {
             const foundModel = ALL_MODELS.find(m => m.id === sessionModelId);
             if (foundModel && onModelChangeRef.current) {
-              console.log(`[Chat] Auto-restoring model for session ${sid}: ${sessionModelId}`);
               onModelChangeRef.current(foundModel);
             }
           }
@@ -565,7 +564,6 @@ export function useChatLogic(selectedModel, userId, getIdToken, onModelChange, i
         body: JSON.stringify({ sessionId: sid, messageId: msgId, content })
       });
       
-      console.log(`[Chat] Finalized message ${msgId} (Frontend + Backend sync)`);
       if (isFirstMessage) loadConversationList();
     } catch (err) {
       console.error('[Finalize] Sync failed:', err);
@@ -847,7 +845,6 @@ export function useChatLogic(selectedModel, userId, getIdToken, onModelChange, i
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ sessionId }),
       });
-      console.log(`[Chat] Safe stop signal sent for session ${sessionId}`);
     } catch (e) {
       console.error('[Chat] Stop signal failed:', e);
     }

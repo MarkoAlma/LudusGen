@@ -36,7 +36,6 @@ export default function Enable2FA({ isOpen, onClose }) {
       const headers = await getAuthHeaders();
       const res = await axios.get(`${API_BASE}/api/setup-mfa`, { headers });
       
-      console.log('📥 QR Setup Response:', res.data);
       
       setQr(res.data.qr);
       setSecret(res.data.secret);
@@ -65,11 +64,6 @@ export default function Enable2FA({ isOpen, onClose }) {
     e.preventDefault();
     
     // Debug információk
-    console.log('🔐 Verifying 2FA Code:');
-    console.log('Code:', code);
-    console.log('Code type:', typeof code);
-    console.log('Code length:', code.length);
-    console.log('Secret:', secret);
     
     if (code.length !== 6) {
       console.warn('❌ Invalid code length:', code.length);
@@ -87,7 +81,6 @@ export default function Enable2FA({ isOpen, onClose }) {
         code: code.toString().trim() 
       };
       
-      console.log('📤 Sending payload:', payload);
       
       const res = await axios.post(
         `${API_BASE}/api/verify-mfa`,
@@ -95,7 +88,6 @@ export default function Enable2FA({ isOpen, onClose }) {
         { headers }
       );
       
-      console.log('✅ Verification response:', res.data);
       
       if (res.data.success) {
         setSuccess(true);

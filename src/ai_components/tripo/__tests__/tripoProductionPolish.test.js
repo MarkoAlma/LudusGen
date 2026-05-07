@@ -33,5 +33,3 @@ assert(
     source.includes("tp-generation-card .tp-gen-btn.go"),
   "Generation controls should expose the Trellis-inspired footer CTA styling hooks",
 );
-
-console.log("tripo production polish assertions passed");

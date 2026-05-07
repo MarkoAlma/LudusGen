@@ -45,7 +45,6 @@ export default function ResetPassword() {
     const code = searchParams.get('oobCode');
     const mode = searchParams.get('mode');
 
-    console.log('URL params:', { mode, code: code ? 'exists' : 'missing' });
 
     if (!code) {
       if (!oobCode) {
@@ -67,7 +66,6 @@ export default function ResetPassword() {
 
       verifyPasswordResetCode(auth, code)
         .then((emailAddress) => {
-          console.log('Email verified:', emailAddress);
           setEmail(emailAddress);
           setLoading(false);
         })

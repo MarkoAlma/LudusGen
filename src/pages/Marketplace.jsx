@@ -1009,7 +1009,7 @@ function MarketplaceSelect({ icon: Icon, value, onChange, options = [], label })
   );
 }
 
-function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDelete, onReport, busy, user }) {
+function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDelete, onReport, busy, user, setShowNavbar }) {
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -1029,6 +1029,14 @@ function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDe
     ? MOBILE_MODAL_TRANSITION
     : { type: 'spring', damping: 25, stiffness: 300 };
 
+  useEffect(() => {
+    if (!isOpen || !stableMobileModal) return undefined;
+    setShowNavbar?.(false);
+    return () => {
+      setShowNavbar?.(true);
+    };
+  }, [isOpen, stableMobileModal, setShowNavbar]);
+
   if (!asset) return null;
   const isOwner = user?.uid === asset.ownerId;
   const canDownload = asset.owned || isOwner;
@@ -1037,7 +1045,7 @@ function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDe
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="marketplace-modal-shell fixed inset-0 z-[1000] flex items-center justify-center overflow-x-hidden px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-[calc(env(safe-area-inset-top,0px)+4.25rem)] sm:p-4">
+        <div className="marketplace-modal-shell fixed inset-0 z-[10000] flex items-center justify-center overflow-x-hidden px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-[calc(env(safe-area-inset-top,0px)+1rem)] sm:p-4">
           <MotionDiv
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1050,7 +1058,7 @@ function AssetDetailModal({ asset, isOpen, onClose, onPurchase, onDownload, onDe
             animate={panelAnimate}
             exit={panelExit}
             transition={panelTransition}
-            className="marketplace-modal-panel glass-panel relative max-h-[calc(100svh-5.25rem)] w-[calc(100vw-1.5rem)] max-w-5xl overflow-x-hidden overflow-y-auto overscroll-contain shadow-[0_40px_100px_rgba(0,0,0,0.8)] sm:w-full lg:max-h-[95vh] lg:overflow-hidden"
+            className="marketplace-modal-panel glass-panel relative mx-auto max-h-[calc(100svh-2.5rem)] w-full max-w-5xl overflow-x-hidden overflow-y-auto overscroll-contain shadow-[0_40px_100px_rgba(0,0,0,0.8)] lg:max-h-[95vh] lg:overflow-hidden"
           >
             {/* Modal Header/Close */}
             <div className="absolute right-3 top-3 z-20 sm:right-6 sm:top-6">
@@ -1277,7 +1285,7 @@ function ReportAssetModal({ asset, isOpen, onClose, onConfirm, busy }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="marketplace-modal-backdrop absolute inset-0 bg-black/80 backdrop-blur-xl"
+            className="marketplace-modal-backdrop marketplace-report-modal-backdrop absolute inset-0 bg-black/80 backdrop-blur-xl"
             onClick={busy ? undefined : onClose}
           />
           <MotionDiv
@@ -1285,7 +1293,7 @@ function ReportAssetModal({ asset, isOpen, onClose, onConfirm, busy }) {
             animate={panelAnimate}
             exit={panelExit}
             transition={stableMobileModal ? MOBILE_MODAL_TRANSITION : undefined}
-            className="marketplace-modal-panel glass-panel relative w-full max-w-lg p-8 shadow-[0_40px_100px_rgba(0,0,0,0.8)]"
+            className="marketplace-modal-panel marketplace-report-modal-panel glass-panel relative w-full max-w-lg p-8 shadow-[0_40px_100px_rgba(0,0,0,0.8)]"
           >
             <div className="mb-6 flex items-start gap-4">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-300">
@@ -2722,6 +2730,7 @@ export default function Marketplace() {
         onReport={requestReport}
         busy={actionBusy}
         user={user}
+        setShowNavbar={setShowNavbar}
       />
 
       <DeleteAssetConfirmModal

@@ -30,5 +30,3 @@ assert(
   source.includes("onClick={() => dismissErrorNotice(notice.id)}"),
   "each stacked Tripo error banner should be dismissible with its own close button",
 );
-
-console.log("tripoErrorNotifications assertions passed");

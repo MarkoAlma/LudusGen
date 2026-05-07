@@ -22,5 +22,3 @@ assert.match(
   /\/api\/tripo\/task\//,
   "HistoryCard should recover preview images for older model history entries from Tripo task metadata"
 );
-
-console.log("historyCardModelPreview tests passed");

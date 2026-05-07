@@ -49,5 +49,3 @@ assert(
     studioLayoutSource.includes("onRightToggle(() => effSetR?.(!effR), { isOpen: effR })"),
   "StudioLayout should let Tripo intercept the right-panel toggle while preserving centralized panel state",
 );
-
-console.log("tripo compact mobile viewport assertions passed");

@@ -16,5 +16,3 @@ assert.equal(
   false,
   "App should not statically import Marketplace into the main bundle",
 );
-
-console.log("aiStudio route chunk isolation assertions passed");

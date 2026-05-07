@@ -31,5 +31,3 @@ assert(
     viewerSource.includes("expandOnly: true"),
   "ThreeViewer should expand the camera fit after responsive resizes so narrow mobile viewports keep the model visible",
 );
-
-console.log("threeViewer auto-frame assertions passed");

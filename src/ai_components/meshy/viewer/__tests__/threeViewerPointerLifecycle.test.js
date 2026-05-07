@@ -25,5 +25,3 @@ assert(
   !source.includes("onPointerLeave={onPointerUp}"),
   "ThreeViewer should not stop orbiting on pointer leave while pointer capture is active",
 );
-
-console.log("threeViewer pointer lifecycle assertions passed");

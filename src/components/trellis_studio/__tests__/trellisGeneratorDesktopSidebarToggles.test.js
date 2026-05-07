@@ -31,5 +31,3 @@ assert.equal(
   false,
   "Trellis should avoid per-frame offset state updates during sidebar animation when they are not used by the workspace",
 );
-
-console.log("trellisGeneratorDesktopSidebarToggles assertions passed");

@@ -104,5 +104,3 @@ assert.equal(
   false,
   "Image panel should not inherit the 2D service unavailable notice",
 );
-
-console.log("spriteRouterContract assertions passed");

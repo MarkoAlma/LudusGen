@@ -3586,10 +3586,6 @@ export default function TripoPanel({
         });
         if (res.ok) {
           localStorage.setItem(CLEANUP_KEY, String(Date.now()));
-          const d = await res.json();
-          if (d.deleted > 0) {
-            console.log("[TripoPanel] Cleaned up " + d.deleted + " expired history items.");
-          }
         }
         // 401/403 = token not valid yet, silently skip
       } catch (e) {

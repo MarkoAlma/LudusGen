@@ -43,5 +43,3 @@ assert(
   aiRoutes.includes("router.post('/image-gallery/import'"),
   "backend should expose the authenticated shared gallery import endpoint",
 );
-
-console.log("tripoSharedGalleryRoundTrip assertions passed");

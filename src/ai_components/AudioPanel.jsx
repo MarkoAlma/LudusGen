@@ -225,7 +225,10 @@ Output rules:
 - Use section labels like [Verse 1], [Pre-Chorus], [Chorus], [Bridge], [Outro] when useful.
 - Never output [Instrumental].
 - Keep the structure suitable for the requested duration.
-- If a vocal language is provided, write in that language. Otherwise infer the best fit from the music brief.
+- If a vocal language is provided, write in that language.
+- If the user explicitly asks for a lyrics language in the original music idea, write in that requested language.
+- Otherwise write in the same language as the original user music idea / language source text.
+- Do not default to English just because the generation caption is English; the caption may be an enhanced control prompt.
 - Make the lyrics performance-ready and stylistically coherent with the genre, mood, and production feel.
 - Do not reference copyrighted songs or reuse famous lyrics.
 `.trim();
@@ -594,7 +597,8 @@ export default function AudioPanel({ selectedModel, onModelChange, userId, getId
   const [deapiModelsLoading, setDeapiModelsLoading] = useState(false);
   const [deapiModelsError, setDeapiModelsError] = useState("");
   const [deapiModelSlug, setDeapiModelSlug] = useState(DEAPI_MUSIC_DEFAULTS.modelSlug);
-  const [deapiCaption, setDeapiCaption] = useState("");
+  const [deapiCaption, setDeapiCaptionState] = useState("");
+  const [deapiLyricsLanguageSource, setDeapiLyricsLanguageSource] = useState("");
   const [deapiLyricsMode, setDeapiLyricsMode] = useState(DEAPI_MUSIC_DEFAULTS.lyricsMode);
   const [deapiLyrics, setDeapiLyrics] = useState(DEAPI_MUSIC_DEFAULTS.lyrics);
   const [deapiDuration, setDeapiDuration] = useState(DEAPI_MUSIC_DEFAULTS.duration);
@@ -617,6 +621,12 @@ export default function AudioPanel({ selectedModel, onModelChange, userId, getId
   const deapiCaptionMax = Number(selectedDeapiModel?.limits?.max_caption ?? 300);
   const deapiCaptionLength = deapiCaption.trim().length;
   const hasValidDeapiCaptionLength = deapiCaptionLength >= deapiCaptionMin && deapiCaptionLength <= deapiCaptionMax;
+
+  const handleDeapiCaptionChange = (nextCaption) => {
+    const captionText = String(nextCaption ?? "");
+    setDeapiCaptionState(captionText);
+    setDeapiLyricsLanguageSource(captionText);
+  };
 
   const handleDeapiModelSlugChange = (nextModelSlug) => {
     const supportedModel = findSupportedDeapiModelOption(nextModelSlug);
@@ -797,6 +807,7 @@ export default function AudioPanel({ selectedModel, onModelChange, userId, getId
     setDeapiEnhancerError("");
 
     try {
+      const lyricsLanguageSource = deapiLyricsLanguageSource.trim() || deapiCaption.trim();
       const raw = await enhancePrompt({
         systemPrompt: DEAPI_MUSIC_ENHANCER_PROMPT,
         userPrompt: JSON.stringify({
@@ -851,7 +862,8 @@ export default function AudioPanel({ selectedModel, onModelChange, userId, getId
         throw new Error("The AI response is missing the lyrics/instrumental choice.");
       }
 
-      setDeapiCaption(nextPrompt);
+      setDeapiLyricsLanguageSource(lyricsLanguageSource);
+      setDeapiCaptionState(nextPrompt);
       setDeapiBpm(String(nextBpm));
       setDeapiKeyscale(nextKeyscale);
       setDeapiDuration(String(nextDuration));
@@ -891,15 +903,24 @@ export default function AudioPanel({ selectedModel, onModelChange, userId, getId
   };
 
   const generateDeapiAutoLyrics = async () => {
+    const lyricsLanguageSource = deapiLyricsLanguageSource.trim() || deapiCaption.trim();
     const raw = await enhancePrompt({
       systemPrompt: DEAPI_AUTO_LYRICS_PROMPT,
       userPrompt: JSON.stringify({
         caption: deapiCaption.trim(),
+        original_user_music_idea: lyricsLanguageSource || null,
+        language_source_text: lyricsLanguageSource || null,
         duration_seconds: deapiDuration,
         bpm: deapiBpm === "" ? null : Number(deapiBpm),
         keyscale: deapiKeyscale.trim() || null,
         timesignature: deapiTimesignature || null,
         vocal_language: deapiVocalLanguage.trim() || null,
+        language_policy: {
+          explicit_vocal_language_overrides_source: true,
+          explicit_language_requested_in_original_idea_overrides_source: true,
+          default_to_language_source_text: true,
+          never_default_to_english_only_because_caption_is_english: true,
+        },
         model_slug: deapiModelSlug,
       }, null, 2),
       temperature: 0.7,
@@ -1668,7 +1689,7 @@ export default function AudioPanel({ selectedModel, onModelChange, userId, getId
                 deapiModelsLoading={deapiModelsLoading}
                 deapiModelsError={deapiModelsError}
                 deapiModelSlug={deapiModelSlug}
-                deapiCaption={deapiCaption} setDeapiCaption={setDeapiCaption}
+                deapiCaption={deapiCaption} setDeapiCaption={handleDeapiCaptionChange}
                 deapiEnhancingPrompt={deapiEnhancingPrompt}
                 deapiEnhancerError={deapiEnhancerError}
                 onDeapiEnhancePrompt={handleDeapiPromptEnhance}
