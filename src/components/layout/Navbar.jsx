@@ -151,8 +151,8 @@ export default function Navbar() {
           <div className="flex items-center justify-between">
             {/* Logo */}
             <Link to="/" className="flex items-center gap-3 group outline-none">
-              <div className="w-8 h-8 rounded-xl bg-primary/20 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Sparkles className="w-4 h-4 text-primary fill-primary/30" />
+              <div className="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center group-hover:scale-110 transition-transform overflow-hidden">
+                <img src="/logo.png" alt="LudusGen Logo" className="w-full h-full object-cover" />
               </div>
               <span className="text-lg font-black tracking-tighter italic text-white group-hover:text-primary transition-colors pr-2">
                 LudusGen.
@@ -347,7 +347,7 @@ export default function Navbar() {
             <div className="relative z-10 flex flex-col h-full">
               <div className="p-6 flex justify-between items-center border-b border-white/5">
                 <div className="flex items-center gap-3">
-                  <Sparkles className="w-6 h-6 text-primary" />
+                  <img src="/logo.png" alt="Logo" className="w-6 h-6 object-contain" />
                   <span className="text-xl font-black text-white italic">LudusGen</span>
                 </div>
                 <button onClick={() => setMobileMenuOpen(false)} className="p-2 text-white">

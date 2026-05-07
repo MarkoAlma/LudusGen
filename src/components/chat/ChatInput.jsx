@@ -531,7 +531,7 @@ export default function ChatInput({
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             placeholder="Ask LudusGen AI anything..."
-            className="w-full bg-transparent border-none focus:ring-0 focus:outline-none text-white placeholder-zinc-500 py-2 px-2 text-[14.5px] font-medium resize-none scrollbar-hide leading-relaxed relative z-10"
+            className="w-full bg-transparent border-none focus:ring-0 focus:outline-none text-white placeholder-zinc-500 placeholder:truncate placeholder:whitespace-nowrap py-2 px-2 text-[14.5px] font-medium resize-none scrollbar-hide leading-relaxed relative z-10"
           />
 
           <div className="shrink-0">
