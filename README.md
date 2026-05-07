@@ -1,6 +1,4 @@
-﻿# LudusGen vizsgaremek dokumentáció
-
-A weboldal linkje: https://ludusgen.com
+# LudusGen vizsgaremek dokumentáció
 
 A weboldal linkje: https://ludusgen.com
 
@@ -30,7 +28,7 @@ A LudusGen három fő mappára épül:
 | Mappa | Szerep | Fő technológiák |
 | --- | --- | --- |
 | `LudusGen_frontend` | A felhasználói felület. Itt található a React alkalmazás, az útvonalak, a komponensek, a Firebase kliensoldali kapcsolat, az AI Studio, a Marketplace és a Forum UI. | React 19, Vite, React Router, Firebase client SDK, axios, framer-motion, Three.js, MUI, lucide-react. |
-| `LudusGen_backend` | Az API szerver. Kezeli a regisztrációt, bejelentkezést, 2FA-t, krediteket, AI provider hívásokat, marketplace műveleteket, fájlfeltöltést és 3D generálási feladatokat. | Node.js, Express, Firebase Admin, Firestore, Cloudinary, Backblaze B2/S3, Gemini/Groq/Mistral/OpenRouter/Cerebras/NVIDIA NIM/Riva/Trellis/ModelScope/Cloudflare/Fal/DeAPI, Tripo3D, valamint későbbi használatra megtartott Meshy integráció. |
+| `LudusGen_backend` | Az API szerver. Kezeli a regisztrációt, bejelentkezést, 2FA-t, krediteket, AI provider hívásokat, marketplace műveleteket, fájlfeltöltést és 3D generálási feladatokat. | Node.js, Express, Firebase Admin, Firestore, Cloudinary, Backblaze B2/S3, Gemini/Groq/Mistral/OpenRouter/Cerebras/NVIDIA NIM/Riva/Trellis/ModelScope/Cloudflare/Fal/DeAPI, Tripo3D, valamint feature flag mögött megtartott Meshy és kísérleti sprite backend modulok. |
 | `LudusGen_testing` | A vizsgához dokumentált tesztprojekt. Frontend komponens tesztek, backend unit tesztek és integrációs auth flow tesztek vannak benne. | Vitest, jsdom, Testing Library, Firebase/axios/mock modulok. |
 
 ### Fő architektúra
@@ -277,7 +275,7 @@ Részletes működés (audio generálás):
 
 #### AI 3D modul
 
-Az AI 3D a LudusGen egyik legerősebb része. A jelenlegi publikus modellválasztóban két aktív 3D útvonal látható: Trellis (NVIDIA) és Tripo3D. A korábbi TripoSR és Trellis.2 modellek ki lettek véve a 3D modelllistából. A Meshy kódja megmaradt a projektben későbbi felhasználásra, de jelenleg kommentelve/rejtve van, ezért a felületen nem jelenik meg.
+Az AI 3D a LudusGen egyik legerősebb része. A jelenlegi publikus modellválasztóban két aktív 3D útvonal látható: Trellis (NVIDIA) és Tripo3D. A korábbi TripoSR és Trellis.2 modellek ki lettek véve a 3D modelllistából. A Meshy kódja megmaradt a projektben későbbi felhasználásra, de jelenleg a frontendben rejtett, a backend útvonalai pedig feature flag (`ENABLE_MESHY=true`) mögött aktiválhatók.
 
 Funkciók:
 
@@ -286,7 +284,8 @@ Funkciók:
 - Tripo modell proxyzott letöltése;
 - Trellis (NVIDIA) 3D generálás és history kezelés;
 - 3D modell fájlok objektumtáras kezelése;
-- taskok megszakítása, státuszfigyelése és előzményből visszatöltése.
+- taskok megszakítása, státuszfigyelése és előzményből visszatöltése;
+- Tripo kreditfoglalás, provider-elérhetőség ellenőrzés és recovery logika, hogy félbeszakadt taskoknál is követhető legyen a számlázási és history állapot.
 
 Aktív AI 3D provider összehasonlítás:
 
@@ -299,7 +298,7 @@ Nem látható, de kódban megtartott integráció:
 
 | Integráció | Jelenlegi állapot | Megjegyzés |
 | --- | --- | --- |
-| Meshy | Rejtve / kommentelve | Későbbi újraaktiváláshoz a kódbázisban maradt, de a felületen nem választható. |
+| Meshy | Frontendben rejtve, backendben feature flag mögött | Későbbi újraaktiváláshoz a kódbázisban maradt; a felületen nem választható, backend oldalon `ENABLE_MESHY=true` mellett kapcsolható vissza. |
 
 Részletes működés (3D generálás):
 
@@ -561,6 +560,7 @@ sequenceDiagram
 | `users` | Felhasználói profil és app szintű állapot. | `uid`, `email`, `displayName`, `name`, `bio`, `credits`, `profilePicture`, `twoFactorEnabled`, `createdAt`, `updatedAt`. |
 | `users/{uid}/creditTransactions` | Felhasználóhoz tartozó kredit tranzakciók. | `amount`, `type`, `description`, `createdAt`, kapcsolat: `users.uid`. |
 | `credit_history/{uid}/transactions` | Kredit előzmény külön naplózása. | AI és marketplace költségek, jóváírások, csomagok. |
+| `tripo_billing_links` | Tripo taskok kreditfoglalásának és valódi provider task azonosítójának összekötése. | `userId`, `tempTaskId`, `realTaskId`, `status`, `linkedAt`, recovery/refund támogatás. |
 | `conversations/{userId}/sessions` | Chat session metaadatok. | `sessionId`, `title`, `modelId`, `createdAt`, `updatedAt`, kapcsolat: `users.uid`. |
 | `conversations/{userId}/sessions/{sessionId}/messages` | Chat üzenetek. | `role`, `content`, `model`, `createdAt`, `attachments`. |
 | `conversations/{userId}/sessions/{sessionId}/chat_summaries` | Hosszabb beszélgetések összefoglalói. | `summary`, `messageCount`, `createdAt`. |
@@ -570,6 +570,7 @@ sequenceDiagram
 | `audio_history` | Audio előzmények és letölthető fájlok. | `uid`, `fileKey`, `mimeType`, `duration`, `createdAt`. |
 | `audio_generations` | Audio generálási feladatok technikai naplója. | `jobId`, `status`, `provider`, `result`. |
 | `tripo_history` | Tripo 3D task előzmények. | `uid`, `taskId`, `type`, `status`, `modelUrl`, `b2Key`, `expiresAt`. |
+| `tripo_pipelines` | Többlépéses Tripo pipeline-ok és recovery állapot. | `pipelineId`, `userId`, `status`, `steps`, `finalModelUrl`, `error`. |
 | `trellis_history` | Trellis 3D generálások. | `uid`, `prompt`, `status`, `modelFile`, `createdAt`. |
 | `marketplace_assets` | Publikus vagy listázott marketplace assetek. | `ownerId`, `title`, `description`, `assetType`, `priceCredits`, `tags`, `storageKey`, `previewUrl`, `createdAt`. |
 | `marketplace_purchases` | Marketplace vásárlások. | `buyerId`, `sellerId`, `assetId`, `priceCredits`, `createdAt`. |
@@ -653,7 +654,7 @@ Authorization: Bearer <firebase-id-token>
 
 ### 3D generálási végpontok
 
-Megjegyzés: a Meshy végpontok backend oldalon továbbra is dokumentálva vannak, mert az integráció kódja későbbi felhasználásra megmaradt. A jelenlegi frontend modellválasztóban viszont Meshy nem látható; az aktív 3D felületi workflow Trellis (NVIDIA) és Tripo3D.
+Megjegyzés: a Meshy végpontok backend oldalon továbbra is dokumentálva vannak, mert az integráció kódja későbbi felhasználásra megmaradt. A jelenlegi frontend modellválasztóban viszont Meshy nem látható; az aktív 3D felületi workflow Trellis (NVIDIA) és Tripo3D. A Meshy útvonalak feature flaggel (`ENABLE_MESHY=true`) aktiválhatók, alapállapotban rejtett/inaktív integrációnak számítanak.
 
 | Végpont | Funkció | Paraméterek | Visszatérési érték | Hibakezelés |
 | --- | --- | --- | --- | --- |
@@ -695,6 +696,7 @@ Megjegyzés: a Meshy végpontok backend oldalon továbbra is dokumentálva vanna
 | --- | --- | --- | --- | --- |
 | `GET /api/marketplace/assets` | Marketplace asset lista lekérése. | Query: `type`, `q`, `minPrice`, `maxPrice`, `ownership`, `tripo`, `sort`, `limit`, `cursor`. | `{ "success": true, "items": [], "nextCursor": null }` | `400` rossz filter/cursor; `500` Firestore hiba. |
 | `GET /api/marketplace/assets/:id` | Egy asset részletei. | URL: `id`, opcionális header token. | `{ "success": true, "asset": { ... }, "ownership": { "owned": false } }` | `404` asset nincs; `500` szerver hiba. |
+| `GET /api/marketplace/assets/:id/preview` | Publikus marketplace preview kép kiszolgálása. | URL: `id`; csak publikált assethez használható. | Kép stream vagy átirányítás nélküli proxyzott preview válasz. | `404` nincs publikált asset vagy preview; `500` storage/preview hiba. |
 | `POST /api/marketplace/assets/upload` | Asset fájl feltöltése B2/S3 tárhelyre. | `multipart/form-data`, file: `file`, body: `assetType`, header token. | `{ "success": true, "upload": { "storage": { ... }, "preview": { ... }, "metadata": { ... }, "tripo": { ... } } }` | `400` nincs fájl, rossz típus, túl nagy fájl; `401` auth; `500` storage/preview hiba. |
 | `POST /api/marketplace/assets` | Asset publikálása feltöltésből vagy history elemből. | Body: `title`, `description`, `assetType`, `priceCredits`, `tags`, `sourceMode`, `upload` vagy history referencia. | `{ "success": true, "asset": { "id": "...", "title": "...", "priceCredits": 200 } }` | `400` hiányzó cím/típus, ár minimum alatt, rossz upload referencia; `500` Firestore hiba. |
 | `PATCH /api/marketplace/assets/:id` | Saját asset metaadatainak módosítása. | URL: `id`, body: módosítható mezők, header token. | `{ "success": true, "asset": { ... } }` | `403` nem saját asset; `404` nincs; `400` invalid mező; `500` szerver hiba. |
