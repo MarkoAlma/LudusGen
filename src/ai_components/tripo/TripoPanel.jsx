@@ -7160,14 +7160,14 @@ export default function TripoPanel({
                             whileTap={{ scale: 0.97 }}
                             aria-pressed={isActive}
                             className={`group relative overflow-hidden rounded-[1.15rem] border px-3 py-3 text-[10px] font-black uppercase tracking-[0.24em] transition-all duration-300 ${isActive
-                                ? "border-sky-300/52 bg-white/[0.09] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),0_0_28px_rgba(47,140,255,0.20)]"
-                                : "border-white/16 bg-white/[0.04] text-zinc-300 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.04)] hover:border-sky-300/34 hover:bg-white/[0.085] hover:text-white hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.05),0_0_22px_rgba(47,140,255,0.12)]"
+                              ? "border-sky-300/52 bg-white/[0.09] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),0_0_28px_rgba(47,140,255,0.20)]"
+                              : "border-white/16 bg-white/[0.04] text-zinc-300 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.04)] hover:border-sky-300/34 hover:bg-white/[0.085] hover:text-white hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.05),0_0_22px_rgba(47,140,255,0.12)]"
                               }`}
                           >
                             <span
                               className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${isActive
-                                  ? "bg-sky-300/[0.12] opacity-100"
-                                  : "bg-sky-300/[0.10] opacity-0 group-hover:opacity-100"
+                                ? "bg-sky-300/[0.12] opacity-100"
+                                : "bg-sky-300/[0.10] opacity-0 group-hover:opacity-100"
                                 }`}
                             />
                             <span className="relative flex items-center justify-center">
@@ -7188,13 +7188,13 @@ export default function TripoPanel({
               )}
             </div>
             {/* Action bar */}
+            <div
+              className="tp-action-dock tp-generation-dock"
+              style={{ flexShrink: 0 }}
+            >
               <div
-                className="tp-action-dock tp-generation-dock"
-                style={{ flexShrink: 0 }}
+                className="tp-generation-card relative flex flex-col"
               >
-                <div
-                  className="tp-generation-card relative flex flex-col"
-                >
                 {/* Model name row */}
                 <div className="tp-asset-name-field relative z-10 flex flex-col gap-2">
                   <input
@@ -7521,14 +7521,9 @@ export default function TripoPanel({
                       ) : null}
                       <motion.button
                         whileTap={{ scale: 0.97 }}
-<<<<<<< HEAD
-                        className={`tp-gen-btn ${canGen ? "go" : "no"} w-full h-12 flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-200 ${
-                          canGen
-=======
-                        className={`w-full h-12 rounded-xl flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-300 ${canGen
->>>>>>> e38a18fa3e5dde6d4c390a976c0131d8ad1379e6
-                            ? "bg-[#8a2be2] text-white border border-[#8a2be2]/50 shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:bg-[#9c40f4] hover:shadow-[0_0_40px_rgba(138,43,226,0.5)]"
-                            : "bg-white/[0.03] text-zinc-500 border border-white/5 cursor-not-allowed"
+                        className={`tp-gen-btn ${canGen ? "go" : "no"} w-full h-12 flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-200 ${canGen
+                          ? "bg-[#8a2be2] text-white border border-[#8a2be2]/50 shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:bg-[#9c40f4] hover:shadow-[0_0_40px_rgba(138,43,226,0.5)]"
+                          : "bg-white/[0.03] text-zinc-500 border border-white/5 cursor-not-allowed"
                           }`}
                         onClick={handleGen}
                         disabled={!canGen}
@@ -7539,13 +7534,13 @@ export default function TripoPanel({
                         }
                       >
                         <span className="relative z-10 flex items-center justify-center gap-3">
-                        {genLabel}
-                        {canGen && (
-                          <div className="flex items-center gap-1.5 ml-3 pl-3 border-l border-white/20">
-                            <CoinIcon size={14} />
-                            <span className="text-[13px] font-black">{genCost}</span>
-                          </div>
-                        )}
+                          {genLabel}
+                          {canGen && (
+                            <div className="flex items-center gap-1.5 ml-3 pl-3 border-l border-white/20">
+                              <CoinIcon size={14} />
+                              <span className="text-[13px] font-black">{genCost}</span>
+                            </div>
+                          )}
                           <Zap className="h-4 w-4 fill-current" />
                         </span>
                       </motion.button>
@@ -8008,8 +8003,8 @@ function TripoWorkspaceWrapper({
                 key={i}
                 onClick={() => onSwitchClip(i)}
                 className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap ${activeClipIdx === i
-                    ? "bg-white/[0.075] text-sky-50 border border-sky-300/30 shadow-[0_0_20px_rgba(47,140,255,0.12)]"
-                    : "text-zinc-500 hover:text-zinc-300 hover:bg-white/5"
+                  ? "bg-white/[0.075] text-sky-50 border border-sky-300/30 shadow-[0_0_20px_rgba(47,140,255,0.12)]"
+                  : "text-zinc-500 hover:text-zinc-300 hover:bg-white/5"
                   }`}
               >
                 {clip.name || `Clip ${i + 1}`}
