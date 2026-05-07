@@ -1,7 +1,7 @@
-// viewer/LightingControls.jsx
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Sun, Eye, Sparkles, RefreshCw, RotateCcw, Grid } from 'lucide-react';
 import { IconBtn, Tooltip } from '../ui/Primitives';
+import { getAnchoredPopoverStyle } from '../../shared/getAnchoredPopoverStyle';
 
 function MiniSlider({ label, value, min, max, step, onChange, color, display }) {
   const pct = ((value - min) / (max - min)) * 100;
@@ -120,12 +120,38 @@ export default function LightingControls({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const panelRef = useRef(null);
+  const [popoverStyle, setPopoverStyle] = useState({
+    top: 'calc(100% + 8px)',
+    bottom: 'auto',
+    left: 'auto',
+    right: 0,
+    width: 'min(240px, calc(100vw - 24px))',
+    maxHeight: 'calc(100vh - 24px)',
+  });
 
   useEffect(() => {
     const h = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+
+    const updatePosition = () => {
+      setPopoverStyle(
+        getAnchoredPopoverStyle(ref.current, panelRef.current, {
+          preferredWidth: 240,
+          align: 'end',
+        }),
+      );
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    return () => window.removeEventListener('resize', updatePosition);
+  }, [open]);
 
   const sceneLightingActive = viewMode === 'normal';
 
@@ -164,11 +190,12 @@ export default function LightingControls({
       </Tooltip>
 
       {open && (
-        <div style={{
-          position: 'absolute', top: 'calc(100% + 8px)', bottom: 'auto', right: 0, left: 'auto', zIndex: 9999,
-          width: 'min(240px, calc(100vw - 32px))', borderRadius: 14, maxHeight: 'calc(100vh - 120px)', overflowY: 'auto',
+        <div ref={panelRef} style={{
+          position: 'absolute', top: 'calc(100% + 8px)', bottom: 'auto', zIndex: 9999,
+          borderRadius: 14, overflowY: 'auto',
           background: '#0f0f23', border: '1px solid rgba(255,255,255,0.12)',
           boxShadow: '0 16px 48px rgba(0,0,0,0.6)', padding: 14,
+          ...popoverStyle,
         }}>
 
           {/* ── Scene Lighting ── */}
