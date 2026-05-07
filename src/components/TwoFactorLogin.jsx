@@ -51,14 +51,14 @@ export default function TwoFactorLogin({ isOpen, onClose, onSuccess, email, sess
 
       if (res.data.success && res.data.customToken) {
         await signInWithCustomToken(auth, res.data.customToken);
-        console.log("✅ Sikeres bejelentkezés");
+        console.log("✅ Successful login");
         onSuccess();
       }
     } catch (err) {
       console.error("2FA login error:", err);
       setError(
         err.response?.data?.message ||
-          (isBackupMode ? "Érvénytelen visszaállítási kód" : "Érvénytelen kód. Próbáld újra!")
+        (isBackupMode ? "Invalid reset code" : "Invalid code. Please try again!")
       );
       setCode("");
     } finally {
@@ -100,12 +100,12 @@ export default function TwoFactorLogin({ isOpen, onClose, onSuccess, email, sess
               </div>
 
               <h2 className="text-3xl font-black text-white mb-2">
-                {isBackupMode ? "Visszaállítási Kód" : "Kétlépcsős Azonosítás"}
+                {isBackupMode ? "Reset code" : "Two-Factor Authentication"}
               </h2>
               <p className="text-gray-400">
                 {isBackupMode
-                  ? "Add meg az egyik mentett visszaállítási kódodat"
-                  : "Add meg az autentikátor alkalmazásodban látható 6 jegyű kódot"}
+                  ? "Enter one of your saved reset codes"
+                  : "Enter the 6-digit code from your authenticator app"}
               </p>
             </div>
 
@@ -114,7 +114,7 @@ export default function TwoFactorLogin({ isOpen, onClose, onSuccess, email, sess
               <div className="flex items-center gap-2 text-sm text-purple-300">
                 <AlertCircle className="w-4 h-4" />
                 <span>
-                  Bejelentkezés:{" "}
+                  Login with:{" "}
                   <span className="font-semibold text-white">{email}</span>
                 </span>
               </div>
@@ -124,7 +124,7 @@ export default function TwoFactorLogin({ isOpen, onClose, onSuccess, email, sess
             <form onSubmit={handleSubmit}>
               <div className="mb-6">
                 <label className="block text-sm font-semibold text-purple-300 mb-3">
-                  {isBackupMode ? "8 karakteres visszaállítási kód" : "6 jegyű biztonsági kód"}
+                  {isBackupMode ? "8-character reset code" : "6-digit security code"}
                 </label>
                 <div className="relative">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">
@@ -153,9 +153,8 @@ export default function TwoFactorLogin({ isOpen, onClose, onSuccess, email, sess
                     maxLength={isBackupMode ? 8 : 6}
                     autoComplete="off"
                     autoFocus
-                    className={`w-full pl-12 pr-4 py-4 rounded-xl bg-black/30 border ${
-                      error ? "border-red-500/50 animate-shake" : "border-purple-500/30"
-                    } text-white text-center text-2xl tracking-[0.5em] placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 transition-all`}
+                    className={`w-full pl-12 pr-4 py-4 rounded-xl bg-black/30 border ${error ? "border-red-500/50 animate-shake" : "border-purple-500/30"
+                      } text-white text-center text-2xl tracking-[0.5em] placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/50 transition-all`}
                   />
                 </div>
 
@@ -174,21 +173,20 @@ export default function TwoFactorLogin({ isOpen, onClose, onSuccess, email, sess
                 style={{
                   cursor: isCodeValid && !loading ? "pointer" : "not-allowed",
                 }}
-                className={`w-full py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all duration-300 ${
-                  isCodeValid && !loading
+                className={`w-full py-4 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all duration-300 ${isCodeValid && !loading
                     ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:shadow-2xl hover:shadow-purple-500/50 hover:scale-105"
                     : "bg-gradient-to-r from-purple-600/40 to-pink-600/40 text-white/50 cursor-not-allowed"
-                }`}
+                  }`}
               >
                 {loading ? (
                   <>
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>Ellenőrzés...</span>
+                    <span>{isBackupMode ? "Saving reset code..." : "Verifying code..."}</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-5 h-5" />
-                    <span>Bejelentkezés</span>
+                    <span>{isBackupMode ? "Save reset code" : "Verify code"}</span>
                   </>
                 )}
               </button>
@@ -202,8 +200,8 @@ export default function TwoFactorLogin({ isOpen, onClose, onSuccess, email, sess
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   {isBackupMode
-                    ? "Vissza az autentikátor kódhoz"
-                    : "Visszaállítási kód használata"}
+                    ? "Back to authenticator code"
+                    : "Use reset code"}
                 </button>
               </div>
             </form>
@@ -212,15 +210,15 @@ export default function TwoFactorLogin({ isOpen, onClose, onSuccess, email, sess
             <div className="mt-6 p-4 rounded-xl bg-purple-500/10 border border-purple-500/20">
               <p className="text-xs text-gray-400 text-center">
                 {isBackupMode
-                  ? "A visszaállítási kódokat a 2FA beállításakor mentetted el. Minden kód csak egyszer használható."
-                  : "Nyisd meg az autentikátor alkalmazásodat (Google Authenticator, Authy, stb.) és írd be a 6 jegyű kódot."}
+                  ? "You saved these reset codes when setting up 2FA. Each code can only be used once."
+                  : "Open your authenticator app (Google Authenticator, Authy, etc.) and enter the 6-digit code."}
               </p>
             </div>
           </div>
         </div>
       </div>
 
-      <style>{`
+      <style jsx>{`
         @keyframes fade-in {
           from { opacity: 0; }
           to { opacity: 1; }
