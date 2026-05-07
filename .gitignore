@@ -33,3 +33,5 @@ dist-ssr
 
 # Local Firebase config
 firebaseConfig.js
+
+README.md

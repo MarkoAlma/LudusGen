@@ -17,6 +17,8 @@ import './Shared3DHistory.css';
 
 const PAGE_SIZE = 15;
 const HISTORY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const UPLOAD_IMPORT_POLL_MAX = 40;
+const UPLOAD_IMPORT_POLL_MS = 2500;
 import { API_BASE as BASE_URL } from "../../config.js";
 
 
@@ -24,6 +26,51 @@ async function checkThumbnailCacheDeferred(key) {
   if (!key) return null;
   const { checkThumbnailCache } = await import('../../ai_components/trellis/Glbthumbnail');
   return checkThumbnailCache(key);
+}
+
+function resolveUploadedTripoModelUrl(payload = {}) {
+  return (
+    payload.modelUrl ||
+    payload.model_url ||
+    payload.rawOutput?.model_url ||
+    payload.rawOutput?.model?.url ||
+    payload.rawOutput?.model?.model_url ||
+    payload.output?.model_url ||
+    payload.output?.model?.url ||
+    null
+  );
+}
+
+async function waitForUploadedTripoModel(taskId, token) {
+  if (!taskId) throw new Error("Upload task id missing.");
+
+  for (let attempt = 0; attempt < UPLOAD_IMPORT_POLL_MAX; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, UPLOAD_IMPORT_POLL_MS));
+    }
+
+    const res = await fetch(`${BASE_URL}/api/tripo/task/${encodeURIComponent(taskId)}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || `Upload import check failed (${res.status})`);
+    }
+
+    const status = String(data.status || "").toLowerCase();
+    const modelUrl = resolveUploadedTripoModelUrl(data);
+    if (status === "success" && modelUrl) {
+      return { ...data, modelUrl };
+    }
+    if (status === "success") {
+      throw new Error("Upload finished but Tripo did not return a model URL.");
+    }
+    if (status === "failed" || status === "cancelled") {
+      throw new Error(data.errorMessage || data.message || "Upload import failed.");
+    }
+  }
+
+  throw new Error("Upload import timed out.");
 }
 
 /* ─── Type color map ────────────────────────────────────────────────────── */
@@ -117,13 +164,13 @@ function EmptyState({ accent, message, isLoading = false, icon: Icon = Box }) {
           position: "absolute", inset: 0,
           display: "flex", alignItems: "center", justifyContent: "center",
         }}>
-          <Icon style={{
+          {React.createElement(Icon, { style: {
             width: 20,
             height: 20,
             color: accent,
             opacity: isLoading ? 0.42 : 0.9,
             filter: isLoading ? "none" : `drop-shadow(0 0 10px ${accent}44)`,
-          }} />
+          } })}
         </div>
       </div>
       <p style={{
@@ -303,9 +350,27 @@ export default function Shared3DHistory({
       const res = await fetch(BASE_URL + "/api/tripo/assets/upload", { method: "POST", headers: { Authorization: "Bearer " + t }, body: form });
       const d = await res.json();
       if (!d.success) throw new Error(d.message);
-      toast.success(`Uploaded: ${d.filename}`);
-      setActiveTab('upload');
-      if (onSelect && d.taskId) onSelect({ id: d.historyId || d.taskId, taskId: d.taskId, source: 'upload', status: 'success', model_url: d.modelUrl || null });
+      toast.success(`Uploaded: ${d.filename}. Importing model...`);
+      const uploadedModel = await waitForUploadedTripoModel(d.taskId, t);
+      const uploadedItem = {
+        id: d.historyId || `tripo_${d.taskId}`,
+        taskId: d.taskId,
+        source: d.source || 'upload',
+        mode: 'upload',
+        status: 'succeeded',
+        model_url: uploadedModel.modelUrl,
+        prompt: d.displayName || d.filename || file.name,
+        name: d.displayName || d.filename || file.name,
+        params: {
+          mode: 'upload',
+          type: 'import_model',
+          filename: d.filename || file.name,
+          displayName: d.displayName || d.filename || file.name,
+        },
+      };
+      setActiveTab(d.source === 'tripo' ? 'tripo' : 'upload');
+      if (onSelect && d.taskId) onSelect(uploadedItem);
+      toast.success(`Ready: ${d.displayName || d.filename || file.name}`);
     } catch (e) { toast.error(`Upload failed: ${e.message}`); } finally { setAssetUploading(false); }
   }, [getIdToken, onSelect]);
 
@@ -419,8 +484,8 @@ export default function Shared3DHistory({
       || item?.thumbnail
       || item?.thumbnail_url
       || null;
-    onSelect({ ...item, previewThumbnail });
-  }, [onSelect]);
+    onSelect({ ...item, source: item.source || activeTab, previewThumbnail });
+  }, [activeTab, onSelect]);
 
   const tripoSections = useMemo(() => {
     if (activeTab !== 'tripo') return null;

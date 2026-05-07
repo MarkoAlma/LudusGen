@@ -1,4 +1,5 @@
 import { MULTIVIEW_UPLOAD_ORDER } from "./multiviewUtils.js";
+import { API_BASE } from "../../config.js";
 
 const IMAGE_THUMB_CACHE_VERSION = "tripo-image-thumb-v1";
 const IMAGE_THUMB_SIZE = 280;
@@ -220,6 +221,12 @@ function extractUrlFromNode(node) {
   );
 }
 
+function normalizePreviewUrl(url) {
+  if (!url) return null;
+  const value = String(url);
+  return value.startsWith("/api/") ? `${String(API_BASE).replace(/\/$/, "")}${value}` : value;
+}
+
 export function extractTripoPreviewImageUrls(payload) {
   if (!payload) return [];
 
@@ -263,7 +270,7 @@ export function extractTripoPreviewImageUrls(payload) {
     if (url) derivedUrls.push(url);
   }
 
-  return [...new Set([...directUrls, ...derivedUrls])];
+  return [...new Set([...directUrls, ...derivedUrls].map(normalizePreviewUrl).filter(Boolean))];
 }
 
 export function getModelPreviewImageUrl(item) {

@@ -7,38 +7,52 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const marketplaceSource = readFileSync(resolve(__dirname, "../Marketplace.jsx"), "utf8");
 
 assert(
-  marketplaceSource.includes("ThreeViewer"),
-  "Marketplace should import and render the shared ThreeViewer for 3D assets",
-);
-
-assert(
   marketplaceSource.includes("function MarketplaceModelPreview"),
-  "Marketplace should have a dedicated 3D model preview loader",
+  "Marketplace should have a dedicated 3D image preview component",
 );
 
 assert(
-  marketplaceSource.includes('/api/marketplace/assets/${asset.id}/download?inline=1'),
-  "Marketplace 3D previews should load the protected asset through the inline download endpoint",
+  marketplaceSource.includes("function resolveMarketplaceMediaUrl"),
+  "Marketplace should normalize relative backend media URLs before rendering them directly",
 );
 
 assert(
-  marketplaceSource.includes("URL.createObjectURL(blob)"),
-  "Marketplace 3D previews should turn authorized downloads into blob URLs for ThreeViewer",
+  marketplaceSource.includes("const directPreviewUrl = resolveMarketplaceMediaUrl(asset?.previewUrl);"),
+  "Marketplace asset previews should render backend-relative preview images through API_BASE",
 );
 
 assert(
-  marketplaceSource.includes("URL.revokeObjectURL(objectUrl)"),
-  "Marketplace 3D previews should revoke blob URLs on cleanup",
+  marketplaceSource.includes("function getAssetPreviewUrl") &&
+    marketplaceSource.includes("includePublicFallback && asset?.type === '3d' && asset?.id"),
+  "Marketplace 3D cards should use the public marketplace preview endpoint when list data is missing a previewUrl",
 );
 
 assert(
-  marketplaceSource.includes("<ThreeViewer"),
-  "Marketplace 3D previews should render the actual model viewer, not only an icon placeholder",
+  marketplaceSource.includes("const cardPreviewUrl = getAssetPreviewUrl(asset, { includePublicFallback: asset.type === '3d' }) || null;"),
+  "Marketplace asset previews should share the same normalized preview URL helper for card and modal imagery",
 );
 
 assert(
-  marketplaceSource.includes("user={user}"),
-  "Marketplace detail previews should receive the current user so owner/owned access can render models",
+  marketplaceSource.includes("import ThreeViewer from '../ai_components/meshy/viewer/ThreeViewer'") &&
+    marketplaceSource.includes("function MarketplaceOwnedModelViewer"),
+  "Marketplace 3D detail previews should mount the real ThreeViewer for owned or purchased models",
+);
+
+assert(
+  marketplaceSource.match(/function MarketplaceModelPreview[\s\S]*?asset\.viewerCanAccessFile && asset\.modelUrl/),
+  "Marketplace 3D detail previews should only load the protected model when the viewer owns or purchased it",
+);
+
+assert(
+  marketplaceSource.includes("fetchModelData(asset.modelUrl, getToken, asset.source?.taskId || asset.tripo?.importTaskId || null)") &&
+    marketplaceSource.includes("<ThreeViewer") &&
+    marketplaceSource.includes("modelUrl={viewerUrl}"),
+  "Owned marketplace model previews should fetch the protected model with auth and hand a blob URL to ThreeViewer",
+);
+
+assert(
+  marketplaceSource.match(/function MarketplaceModelPreview[\s\S]*?previewUrl=\{getAssetPreviewUrl\(asset, \{ includePublicFallback: true \}\)\}/),
+  "Marketplace 3D detail previews should still fall back to the normalized stored preview image for public viewers",
 );
 
 assert(
@@ -47,13 +61,45 @@ assert(
 );
 
 assert(
+  !marketplaceSource.includes("getDoc(firestoreDoc(db, 'marketplace_assets'") &&
+    marketplaceSource.includes("fetch(`${API_BASE}/api/marketplace/assets/${item.marketplaceAssetId}`"),
+  "History publishing lock reconciliation should use the backend marketplace API instead of direct Firestore reads that can fail rules",
+);
+
+assert(
   marketplaceSource.includes("function MarketplaceHistoryThumb"),
   "Marketplace history publishing should use the same generated thumbnail pipeline as the 3D history panel",
 );
 
 assert(
-  marketplaceSource.includes("asset.modelPreviewUrl || asset.modelUrl"),
-  "Marketplace 3D previews should prefer server-provided protected model URLs when available",
+  marketplaceSource.includes("async function load3dHistoryItems") &&
+    marketplaceSource.includes("collection(db, 'trellis_history')"),
+  "Marketplace history publishing should list Trellis 3D models as publishable sources",
+);
+
+assert(
+  marketplaceSource.includes("...doc.data(), id: doc.id, collection: 'trellis_history', sourceCollection: 'trellis_history'") &&
+    marketplaceSource.includes("...doc.data(), id: doc.id, collection: 'tripo_history', sourceCollection: 'tripo_history'"),
+  "Marketplace history publishing should preserve the real Firestore collection even if the history document has its own collection/source field",
+);
+
+assert(
+  marketplaceSource.includes("function normalizeMarketplaceHistorySourceCollection") &&
+    marketplaceSource.includes('trellis: "trellis_history"') &&
+    marketplaceSource.includes("sourceCollection: getPublishSourceCollection(selectedHistory, assetType)"),
+  "Marketplace publish requests should normalize Trellis history aliases before sending sourceCollection to the backend",
+);
+
+assert(
+  marketplaceSource.includes("function isPublishable3dHistoryItem") &&
+    marketplaceSource.includes("item?.params?.type !== 'import_model'") &&
+    marketplaceSource.includes("item?.mode !== 'upload'"),
+  "Marketplace history publishing should filter out Tripo import_model/upload bridge items",
+);
+
+assert(
+  marketplaceSource.includes("modelUrl={historyItem?.model_url || null}"),
+  "Marketplace history publishing thumbnails should generate an image from the user's own model when no preview image exists",
 );
 
 assert(
@@ -67,16 +113,40 @@ assert(
 );
 
 assert(
+  marketplaceSource.includes("function mergeMarketplaceAssetForCard") &&
+    marketplaceSource.includes("previewUrl: hydratedAsset.previewUrl || item.previewUrl || null,"),
+  "Marketplace detail loads should copy newly resolved preview images back onto the outside card",
+);
+
+assert(
+  marketplaceSource.includes("async function resolveMarketplace3dPublishPreviewDataUrl") &&
+    marketplaceSource.includes("previewDataUrl"),
+  "Marketplace 3D publishing should send a generated preview image so cards have a stable stored thumbnail",
+);
+
+assert(
   marketplaceSource.includes("function ResolvedModelThumb"),
   "Marketplace should centralize resilient 3D thumbnail loading for both history rows and marketplace cards",
 );
 
 assert(
-  marketplaceSource.includes("fetchModelData(modelUrl, getToken, taskId)"),
-  "Marketplace 3D thumbnails should fall back to generating an image from the protected model when preview URLs fail",
+  marketplaceSource.includes("const viewerCanAccessFile = Boolean(") &&
+    marketplaceSource.includes("modelPreviewUrl: asset.modelPreviewUrl || inlineModelUrl,"),
+  "Marketplace local hydration should restore protected 3D model preview URLs for owned or purchased assets",
 );
 
 assert(
-  marketplaceSource.includes("onError={() => setImageFailed(true)}"),
+  marketplaceSource.includes("fetchModelData(modelUrl, getToken, taskId)"),
+  "Marketplace 3D history thumbnails should fall back to generating an image from the user's own model when preview URLs fail",
+);
+
+assert(
+  marketplaceSource.includes("modelUrl={asset.viewerCanAccessFile ? (asset.modelPreviewUrl || asset.modelUrl || null) : null}"),
+  "Marketplace 3D cards should generate still preview images from protected models only when the viewer has access",
+);
+
+assert(
+  marketplaceSource.includes("setImageFailed(true);")
+    && marketplaceSource.includes("setThumb(null);"),
   "Marketplace 3D previews should recover from broken preview images instead of leaving a broken image tag on screen",
 );

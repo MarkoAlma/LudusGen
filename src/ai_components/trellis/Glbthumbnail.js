@@ -99,6 +99,47 @@ const _queue = [];
 const _TIMEOUT_MS = 45000;
 const _UNSUPPORTED_THUMBNAIL = Symbol('unsupported-thumbnail');
 const _pending = new Map();
+const THUMBNAIL_FRAME_PADDING = 1.3;
+const THUMBNAIL_CAMERA_DIRECTION = new THREE.Vector3(0.4, 0.15, 0.92).normalize();
+
+function getBoxCorners(box) {
+  return [
+    new THREE.Vector3(box.min.x, box.min.y, box.min.z),
+    new THREE.Vector3(box.min.x, box.min.y, box.max.z),
+    new THREE.Vector3(box.min.x, box.max.y, box.min.z),
+    new THREE.Vector3(box.min.x, box.max.y, box.max.z),
+    new THREE.Vector3(box.max.x, box.min.y, box.min.z),
+    new THREE.Vector3(box.max.x, box.min.y, box.max.z),
+    new THREE.Vector3(box.max.x, box.max.y, box.min.z),
+    new THREE.Vector3(box.max.x, box.max.y, box.max.z),
+  ];
+}
+
+function getThumbnailCameraDistance(box, camera, aspect) {
+  const fovV = camera.fov * (Math.PI / 180);
+  const fovH = 2 * Math.atan(Math.tan(fovV / 2) * aspect);
+  const tanV = Math.tan(fovV / 2);
+  const tanH = Math.tan(fovH / 2);
+  const basisCamera = camera.clone();
+  basisCamera.position.copy(THUMBNAIL_CAMERA_DIRECTION);
+  basisCamera.lookAt(0, 0, 0);
+  basisCamera.updateMatrixWorld(true);
+
+  const viewRotation = new THREE.Matrix4().extractRotation(basisCamera.matrixWorldInverse);
+  const size = box.getSize(new THREE.Vector3());
+  const minDistance = Math.max(size.x, size.y, size.z, 1) * 1.5;
+
+  const distance = getBoxCorners(box).reduce((maxDistance, corner) => {
+    const local = corner.applyMatrix4(viewRotation);
+    return Math.max(
+      maxDistance,
+      local.z + (Math.abs(local.x) * THUMBNAIL_FRAME_PADDING) / tanH,
+      local.z + (Math.abs(local.y) * THUMBNAIL_FRAME_PADDING) / tanV,
+    );
+  }, minDistance);
+
+  return Number.isFinite(distance) && distance > 0 ? distance : minDistance;
+}
 
 export function getModelResourcePath(source) {
   if (typeof source !== 'string') return '';
@@ -357,19 +398,13 @@ export function generateGlbThumbnail(source, options = {}) {
       // ── Camera framing ───────────────────────────────────────────────
       const box = new THREE.Box3().setFromObject(model);
       const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3());
       model.position.sub(center);
+      model.updateMatrixWorld(true);
 
-      const aspect = width / height;
-      const fovV = camera.fov * (Math.PI / 180);
-      const fovH = 2 * Math.atan(Math.tan(fovV / 2) * aspect);
-
-      const neededForH = (size.x / 2) / Math.tan(fovH / 2);
-      const neededForV = (size.y / 2) / Math.tan(fovV / 2);
-      const neededForD = (size.z / 2) / Math.tan(fovH / 2);
-
-      const dist = Math.max(neededForH, neededForV, neededForD) * 1.15;
-      camera.position.set(dist * 0.4, dist * 0.15, dist * 0.92);
+      const centeredBox = new THREE.Box3().setFromObject(model);
+      const dist = getThumbnailCameraDistance(centeredBox, camera, width / height);
+      const cameraDirection = THUMBNAIL_CAMERA_DIRECTION.clone();
+      camera.position.copy(cameraDirection.multiplyScalar(dist));
       camera.lookAt(0, 0, 0);
       camera.near = 0.01;
       camera.far = dist * 20;

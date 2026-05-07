@@ -18,6 +18,8 @@ const PROMPT_MAX = 500;
 const EXPECTED_MS = 150_000;
 const SPRITE_JOB_POLL_MS = 2000;
 const SPRITE_JOB_TIMEOUT_MS = 10 * 60 * 1000;
+const SPRITE_SERVICE_UNAVAILABLE = true;
+const SPRITE_SERVICE_UNAVAILABLE_MESSAGE = 'service temporarily unavailable';
 
 const ENHANCE_SYSTEM = `You are a creative AI prompt engineer specializing in 2D game character animation descriptions.
 Expand the user's brief animation description into a vivid, detailed scene for a sprite sheet generator.
@@ -185,6 +187,10 @@ export default function SpriteSheetPanel({
   }, []);
 
   const handleEnhance = useCallback(async () => {
+    if (SPRITE_SERVICE_UNAVAILABLE) {
+      toast.error(SPRITE_SERVICE_UNAVAILABLE_MESSAGE);
+      return;
+    }
     if (!prompt.trim() || isEnhancing || isGenerating) return;
     setIsEnhancing(true);
     try {
@@ -265,6 +271,10 @@ export default function SpriteSheetPanel({
   }, []);
 
   const handleGenerate = useCallback(async () => {
+    if (SPRITE_SERVICE_UNAVAILABLE) {
+      toast.error(SPRITE_SERVICE_UNAVAILABLE_MESSAGE);
+      return;
+    }
     if (isGenerating) return;
     const scene = prompt.trim();
     if (!scene) { toast.error('Describe your animation scene first.'); textareaRef.current?.focus(); return; }
@@ -470,7 +480,7 @@ export default function SpriteSheetPanel({
   }, []);
 
   const currentImage = images[activeIdx] || null;
-  const canGenerate = Boolean(prompt.trim()) && !(requiresReference && !referenceImage);
+  const canGenerate = !SPRITE_SERVICE_UNAVAILABLE && Boolean(prompt.trim()) && !(requiresReference && !referenceImage);
 
   // ── LEFT SIDEBAR CONTENT ────────────────────────────────────────────────
   const controlsPanel = (
@@ -487,6 +497,18 @@ export default function SpriteSheetPanel({
         </div>
       </div>
 
+      {SPRITE_SERVICE_UNAVAILABLE && (
+        <div className="mx-4 mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3">
+          <div className="flex items-start gap-2 text-left">
+            <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-400" />
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-[0.3em] text-red-300">2D Status</p>
+              <p className="mt-1 text-sm font-bold text-red-200">{SPRITE_SERVICE_UNAVAILABLE_MESSAGE}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Prompt */}
       <div className="px-4 py-4 border-b border-white/5">
         <div className="flex items-center justify-between mb-2">
@@ -494,7 +516,7 @@ export default function SpriteSheetPanel({
           <div className="flex items-center gap-2">
             <Motion.button whileTap={{ scale: 0.95 }} onClick={handleEnhance}
               type="button"
-              disabled={!prompt.trim() || isEnhancing || isGenerating}
+              disabled={SPRITE_SERVICE_UNAVAILABLE || !prompt.trim() || isEnhancing || isGenerating}
               title="AI Prompt Enhancer"
               className="min-h-[44px] px-2 rounded-lg text-[10px] font-black uppercase tracking-widest text-gray-600 hover:text-[#8a2be2] hover:bg-white/[0.04] transition-colors flex items-center gap-1 disabled:opacity-40">
               {isEnhancing
@@ -819,7 +841,7 @@ export default function SpriteSheetPanel({
               boxShadow: canGenerate ? '0 0 24px rgba(255,0,127,0.25)' : 'none',
             }}>
             <Sparkles className="w-4 h-4" />
-            Generate Sprite Sheet
+            {SPRITE_SERVICE_UNAVAILABLE ? 'Service Unavailable' : 'Generate Sprite Sheet'}
           </Motion.button>
         )}
       </div>
@@ -943,7 +965,13 @@ export default function SpriteSheetPanel({
         <div className="flex flex-wrap items-center gap-2 px-2 min-[360px]:px-4 py-2 min-[360px]:py-3 border-b border-white/5 bg-[#06030e]/80 backdrop-blur-sm z-20">
           {/* Mobile global toggle button fallback - usually handled by StudioLayout, but good to have if needed */}
           <span aria-live="polite" className="text-[10px] font-black uppercase tracking-widest text-gray-600 flex-1 ml-2">
-            {isGenerating ? (jobStatus || 'Generating…') : currentImage ? 'Sprite Output' : 'Ready to route'}
+            {isGenerating
+              ? (jobStatus || 'Generating…')
+              : SPRITE_SERVICE_UNAVAILABLE
+                ? SPRITE_SERVICE_UNAVAILABLE_MESSAGE
+                : currentImage
+                  ? 'Sprite Output'
+                  : 'Ready to route'}
           </span>
           {routeInfo?.provider && (
             <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#ff007f]/25 bg-[#ff007f]/10 text-[10px] font-black uppercase tracking-widest text-[#ff7fbd]">
@@ -1069,6 +1097,12 @@ export default function SpriteSheetPanel({
                     Describe a character, choose a style hint, and route the job to the best sprite provider.
                   </p>
                 </div>
+                {SPRITE_SERVICE_UNAVAILABLE && (
+                  <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs font-bold text-red-400 max-w-sm text-left">
+                    <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                    {SPRITE_SERVICE_UNAVAILABLE_MESSAGE}
+                  </div>
+                )}
                 {errorMsg && (
                   <div role="alert" className="flex items-start gap-2 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs font-bold text-red-400 max-w-sm text-left mt-4">
                     <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />

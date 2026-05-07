@@ -69,7 +69,7 @@ export const defaultParams = {
   slat_sampling_steps: 25,
   ss_sampling_steps: 25,
   seed: 0,
-  randomSeed: false,
+  randomSeed: true,
 };
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -329,14 +329,33 @@ export async function loadHistoryPageFromFirestore(userId, { limit = 10, startAf
 // ezzel a mezővel automatikus törléshez (ha engedélyezve van).
 // ────────────────────────────────────────────────────────────────────────────
 
+function stripUndefinedDeep(value) {
+  if (value === undefined) return undefined;
+  if (value === null || typeof value !== 'object') return value;
+  if (value instanceof Date || typeof value?.toDate === 'function') return value;
+
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => stripUndefinedDeep(item))
+      .filter((item) => item !== undefined);
+  }
+
+  return Object.fromEntries(
+    Object.entries(value)
+      .map(([key, item]) => [key, stripUndefinedDeep(item)])
+      .filter(([, item]) => item !== undefined)
+  );
+}
+
 export async function saveHistoryToFirestore(userId, itemData, docId = null, firestoreCollection = 'trellis_history') {
   if (!userId) { console.warn('[saveHistoryToFirestore] called without userId — skipped'); return { docId: null }; }
   const now = Date.now();
+  const sanitizedItemData = stripUndefinedDeep(itemData) || {};
   const data = {
     userId,
-    ...itemData,
+    ...sanitizedItemData,
     createdAt: serverTimestamp(),
-    ts: itemData.ts ?? now,
+    ts: sanitizedItemData.ts ?? now,
     expiresAt: now + HISTORY_TTL_MS,
   };
   if (docId) {
