@@ -4,6 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [tailwindcss(), react()],
+  esbuild: {
+    pure: [['console', 'log'].join('.')],
+  },
   server: {
     proxy: {
       '/api': {

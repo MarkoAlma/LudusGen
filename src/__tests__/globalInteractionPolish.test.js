@@ -36,5 +36,3 @@ assert(
     source.includes("cursor: pointer"),
   "enabled interactive controls should consistently use the pointer cursor",
 );
-
-console.log("global interaction polish assertions passed");

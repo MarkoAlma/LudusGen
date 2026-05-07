@@ -39,5 +39,3 @@ assert(
   source.includes("viewerReadyTick") && source.includes("setViewerReadyTick"),
   "ThreeViewer should retry a pending modelUrl once the WebGL scene is initialized",
 );
-
-console.log("threeViewer model lifecycle assertions passed");

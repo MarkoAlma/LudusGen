@@ -90,5 +90,3 @@ import { estimateTripoPanelGenerationCost } from "../tripoGenerationCost.js";
 
   assert.equal(result, 5, "edit_multiview_image should charge 5 credits per edited image");
 }
-
-console.log("tripoGenerationCost assertions passed");

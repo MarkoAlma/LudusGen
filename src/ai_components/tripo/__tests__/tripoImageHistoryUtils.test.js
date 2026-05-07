@@ -51,5 +51,3 @@ import {
     "https://cdn.example.test/front.webp",
   ]);
 }
-
-console.log("tripoImageHistoryUtils assertions passed");

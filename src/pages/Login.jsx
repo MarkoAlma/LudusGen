@@ -115,12 +115,6 @@ export default function Login({ isOpen, onClose }) {
     e.preventDefault();
     return false;
   };
-  // Debug: követjük a 2FA modal állapotát
-  useEffect(() => {
-    console.log("🔍 2FA Modal state changed:", show2FAModal);
-    console.log("📧 Pending 2FA email:", pending2FAEmail);
-  }, [show2FAModal, pending2FAEmail]);
-  
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -163,11 +157,6 @@ export default function Login({ isOpen, onClose }) {
 
   const { signUpUser, signInUser, msg, user, setMsg, resetPassword, signInWithGoogle, setIsAuthOpen,setShowNavbar } = useContext(MyUserContext);
 
-  useEffect(() => {
-    console.log("msg változott:", msg);
-  }, [msg]);
-
-  
   const prevUserRef = useRef(null);
   const isSubmittingRef = useRef(false);
   const savedNameRef = useRef("");
@@ -240,7 +229,6 @@ export default function Login({ isOpen, onClose }) {
     
     // ✅ GOOGLE 2FA KEZELÉS
     if (result && result.requires2FA) {
-      console.log("2FA required for Google login");
       setEmail(result.email);
       setSessionId(result.sessionId);
       setProvider('google');
@@ -295,21 +283,12 @@ export default function Login({ isOpen, onClose }) {
         
         // Ha 2FA szükséges, megnyitjuk a 2FA modalt
         if (result?.requires2FA) {
-          console.log("🔐 2FA required, opening 2FA modal...");
-          console.log("📧 Email:", formData.email);
-          console.log("🔑 Password saved:", !!formData.password);
           
           setPending2FAEmail(formData.email);
           setPending2FAPassword(formData.password);
           
-          console.log("⏳ Setting show2FAModal to TRUE...");
           setProvider('email');
           setShow2FAModal(true);
-          
-          // Ellenőrizzük, hogy tényleg beállítódott-e
-          setTimeout(() => {
-            console.log("✅ show2FAModal should be true now");
-          }, 100);
           
           setLoading(false);
           // ⚠️ NEM állítjuk be az isSubmittingRef-et, hogy a useEffect ne zárja be a modalt
@@ -328,7 +307,6 @@ export default function Login({ isOpen, onClose }) {
 
   // ✅ 2FA Sikeres validáció
   const handle2FASuccess = async () => {
-    console.log("✅ 2FA Success handler called");
     setShow2FAModal(false);
     setIsAuthOpen(false);
     setShowNavbar(true)
@@ -336,10 +314,8 @@ export default function Login({ isOpen, onClose }) {
     // setLoading(false)
     try {
 
-      console.log("🔐 Logging in with Firebase after 2FA...");
       if (provider == 'google') {
               // ✅ GOOGLE 2FA - Custom token-nel már be van jelentkezve
-      console.log("✅ Google 2FA login successful with custom token");
       
       // A signInWith2FA már megtörtént a TwoFactorLogin komponensben
       // Csak bezárjuk a modalt és tisztítjuk a state-et
@@ -366,7 +342,6 @@ export default function Login({ isOpen, onClose }) {
       setPending2FAEmail("");
       setPending2FAPassword("");
       
-      console.log("✅ 2FA login successful, waiting for auth state change...");
       
       // ⚠️ A modal bezárását az useEffect végzi, amikor a user state megváltozik
       

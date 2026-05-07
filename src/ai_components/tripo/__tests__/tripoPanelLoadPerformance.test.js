@@ -128,5 +128,3 @@ assert.equal(
     `TripoPanel should conditionally render ${conditionalRender} workflow content`,
   );
 });
-
-console.log("tripoPanelLoadPerformance assertions passed");

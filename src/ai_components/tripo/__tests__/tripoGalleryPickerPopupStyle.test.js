@@ -32,5 +32,3 @@ assert(
   galleryPickerSource.includes("Load selected"),
   "GalleryPickerModal should render the stronger Tripo popup CTA copy",
 );
-
-console.log("tripoGalleryPickerPopupStyle assertions passed");

@@ -30,5 +30,3 @@ assert(
   source.includes("tp-asset-name-label") && source.includes("tp-generation-card .tp-gen-btn.go"),
   "Generation controls should include the production-polished asset name and CTA styling hooks",
 );
-
-console.log("tripo production polish assertions passed");

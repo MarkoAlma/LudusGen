@@ -144,5 +144,3 @@ assert.throws(
   assert.deepEqual(result.body.file, { type: "png", file_token: "sent-png" });
   assert.equal(result.body.files, undefined);
 }
-
-console.log("tripoGenerationRequest assertions passed");

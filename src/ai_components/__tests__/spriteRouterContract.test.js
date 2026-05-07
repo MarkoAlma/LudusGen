@@ -92,5 +92,3 @@ assert(
     modelsSource.includes('badge: "Router"'),
   "2D model metadata should describe the Smart Sprite Router instead of a Segmind-only model",
 );
-
-console.log("spriteRouterContract assertions passed");

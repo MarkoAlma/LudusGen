@@ -16,5 +16,3 @@ assert.equal(
   false,
   "Trellis should not open in Clay view mode by default",
 );
-
-console.log("trellis workspace default view mode assertions passed");

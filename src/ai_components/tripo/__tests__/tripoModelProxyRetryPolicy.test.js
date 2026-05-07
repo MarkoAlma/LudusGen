@@ -60,5 +60,3 @@ assert(
   source.includes("viewerLoading && modelUrl && !isRunning"),
   "TripoPanel should show a small non-blank loading overlay while ThreeViewer parses the selected model",
 );
-
-console.log("tripoModelProxyRetryPolicy assertions passed");

@@ -15,5 +15,3 @@ assert.equal(
   false,
   "TrellisGenerator should import motion whenever it renders motion.* elements",
 );
-
-console.log("trellisGeneratorMotionImport assertions passed");

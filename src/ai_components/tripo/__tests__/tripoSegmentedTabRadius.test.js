@@ -25,5 +25,3 @@ assert(
   tripoPanelSource.includes(".tp-workflow-page .tp-source-mode-row > .tp-source-mode-btn-clean:last-child"),
   "Source mode clean tabs should restore the right edge radius on the last segment",
 );
-
-console.log("tripo segmented tab radius assertions passed");

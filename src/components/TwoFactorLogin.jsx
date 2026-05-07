@@ -51,7 +51,6 @@ export default function TwoFactorLogin({ isOpen, onClose, onSuccess, email, sess
 
       if (res.data.success && res.data.customToken) {
         await signInWithCustomToken(auth, res.data.customToken);
-        console.log("✅ Successful login");
         onSuccess();
       }
     } catch (err) {

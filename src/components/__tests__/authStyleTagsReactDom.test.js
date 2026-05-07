@@ -18,5 +18,3 @@ for (const componentPath of authComponents) {
     `${componentPath} should not pass the non-standard jsx boolean attribute to a DOM style tag`,
   );
 }
-
-console.log("auth style tag React DOM assertions passed");

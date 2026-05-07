@@ -213,5 +213,3 @@ assert.equal(
   false,
   "the default image generation submission should not send hidden template selections",
 );
-
-console.log("tripoImageWorkflowLayout assertions passed");

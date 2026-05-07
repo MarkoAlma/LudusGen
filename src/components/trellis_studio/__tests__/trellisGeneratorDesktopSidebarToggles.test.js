@@ -19,5 +19,3 @@ assert(
     source.includes("setRightOpen={setRightOpen}"),
   "Trellis should wire both desktop side panels through StudioLayout so the left tools panel and right history panel can be toggled independently",
 );
-
-console.log("trellisGeneratorDesktopSidebarToggles assertions passed");

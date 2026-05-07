@@ -24,5 +24,3 @@ assert.equal(
   "uv",
   "Regular outputs should open in Base Color during model changes",
 );
-
-console.log("tripo viewer mode selection assertions passed");

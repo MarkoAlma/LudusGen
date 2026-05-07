@@ -82,5 +82,3 @@ import { buildTripoReuseState } from "../tripoReuseState.js";
   assert.equal(reused.segId, "task-source-7");
   assert.equal(reused.modelName, "Segmented Crystal Wolf");
 }
-
-console.log("tripoReuseState assertions passed");

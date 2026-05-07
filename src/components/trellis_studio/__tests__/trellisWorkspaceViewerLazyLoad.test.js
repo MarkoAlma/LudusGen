@@ -21,5 +21,3 @@ assert(
   source.includes("{modelUrl && (") && source.includes("<Suspense fallback={null}>"),
   "TrellisWorkspace should only mount the WebGL viewer after a model URL exists",
 );
-
-console.log("trellis workspace lazy viewer assertions passed");

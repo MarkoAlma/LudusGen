@@ -24,5 +24,3 @@ assert.equal(
   false,
   "model selection should not delete the model URL param and rely on sessionStorage",
 );
-
-console.log("aiChatModelSelectionUrl assertions passed");

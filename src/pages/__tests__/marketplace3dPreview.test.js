@@ -80,5 +80,3 @@ assert(
   marketplaceSource.includes("onError={() => setImageFailed(true)}"),
   "Marketplace 3D previews should recover from broken preview images instead of leaving a broken image tag on screen",
 );
-
-console.log("marketplace3dPreview assertions passed");

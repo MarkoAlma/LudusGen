@@ -25,5 +25,3 @@ assert(
   helperSource.includes("getModelExtension"),
   "Blob preview URLs should preserve the original file extension through a filename fragment",
 );
-
-console.log("threeViewerFormats assertions passed");

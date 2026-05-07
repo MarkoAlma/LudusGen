@@ -26,5 +26,3 @@ assert(
     block.includes("fetchProxy(pending.url, pending.taskId"),
   "pending restore should reload the model through the proxied history path",
 );
-
-console.log("tripoPendingModelRestoreProxy assertions passed");

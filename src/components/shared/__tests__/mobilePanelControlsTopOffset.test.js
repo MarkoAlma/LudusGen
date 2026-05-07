@@ -24,5 +24,3 @@ assert(
   tripoSource.includes("mobilePanelControlsTop=\"calc(env(safe-area-inset-top, 0px) + 60px)\""),
   "TripoPanel should move the floating mobile panel switcher below its top HUD so view-mode options stay visible",
 );
-
-console.log("mobile panel controls top-offset assertions passed");

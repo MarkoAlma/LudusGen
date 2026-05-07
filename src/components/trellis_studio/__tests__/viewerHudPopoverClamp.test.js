@@ -38,5 +38,3 @@ assert(
     helperSource.includes("bottom: shouldOpenUp"),
   "Viewer HUD popovers should clamp against the viewer bounds and flip vertically on short screens",
 );
-
-console.log("viewer HUD popover clamp assertions passed");

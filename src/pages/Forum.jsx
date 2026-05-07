@@ -38,9 +38,7 @@ import {
 // ─── Admin UIDs ───────────────────────────────────────────────────
 const ADMIN_UIDS = ["T7fU9Zp3N5M9wz2G8xQ4L1rV6bY2"];
 
-// ─── DEBUG MODE ───────────────────────────────────────────────────
-const DEBUG = true;
-const dbg = (...args) => { if (DEBUG) console.log("[Forum DEBUG]", ...args); };
+const dbg = () => {};
 
 // ─── Slug generator ───────────────────────────────────────────────
 export function generateSlug(title) {

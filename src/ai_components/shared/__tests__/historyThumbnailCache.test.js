@@ -28,5 +28,3 @@ assert.equal(observed, "data:image/webp;base64,thumb");
 unsubscribe();
 rememberResolvedHistoryThumbnail(item, "data:image/webp;base64,next");
 assert.equal(observed, "data:image/webp;base64,thumb");
-
-console.log("historyThumbnailCache assertions passed");

@@ -24,5 +24,3 @@ for (const [label, source] of [
     `${label} should convert gallery data URLs back into Files through the shared helper`,
   );
 }
-
-console.log("tripoGalleryUploadSourcePicker assertions passed");

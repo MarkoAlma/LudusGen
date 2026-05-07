@@ -14,5 +14,3 @@ assert.equal(
 
 assert.equal(getModelResourcePath("blob:http://localhost/model"), "");
 assert.equal(getModelResourcePath(new ArrayBuffer(4)), "");
-
-console.log("thumbnailResourcePath tests passed");

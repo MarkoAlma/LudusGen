@@ -25,5 +25,3 @@ assert(
   sharedHistorySource.includes("activeTab === 'upload' ? '#fb7185' : histQ ? '#f59e0b' : '#ef4444'"),
   "Shared3DHistory empty state should use stronger non-loading accents so an empty archive does not look like a spinner",
 );
-
-console.log("shared3DHistoryEmptyStateMotion assertions passed");
