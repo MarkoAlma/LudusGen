@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import Background from '../Background';
 import Navbar from './Navbar';
 import Footer from './Footer';
@@ -18,13 +18,45 @@ export default function AppLayout({ children, hideNav = false, hideFooter = fals
     location.pathname.startsWith('/reset-password') ||
     location.pathname.startsWith('/verify-email');
 
+  useEffect(() => {
+    if (isChat) {
+      document.body.style.position = 'fixed';
+      document.body.style.width = '100%';
+      document.body.style.height = '100%';
+      document.body.style.overflow = 'hidden';
+      document.body.style.overscrollBehavior = 'none';
+      document.documentElement.style.overflow = 'hidden';
+      document.documentElement.style.height = '100%';
+      document.documentElement.style.overscrollBehavior = 'none';
+    } else {
+      document.body.style.position = '';
+      document.body.style.width = '';
+      document.body.style.height = '';
+      document.body.style.overflow = '';
+      document.body.style.overscrollBehavior = '';
+      document.documentElement.style.overflow = '';
+      document.documentElement.style.height = '';
+      document.documentElement.style.overscrollBehavior = '';
+    }
+    return () => {
+      document.body.style.position = '';
+      document.body.style.width = '';
+      document.body.style.height = '';
+      document.body.style.overflow = '';
+      document.body.style.overscrollBehavior = '';
+      document.documentElement.style.overflow = '';
+      document.documentElement.style.height = '';
+      document.documentElement.style.overscrollBehavior = '';
+    };
+  }, [isChat]);
+
   return (
     <>
       {!isForum && !isAuthUtility && !isAccountPage && <Background />}
       {!hideNav && <Navbar />}
-      <main className={`relative z-20 ${
+      <main className={`relative ${
         isChat 
-          ? 'ludus-chat-shell flex flex-col overflow-hidden' 
+          ? 'ludus-chat-shell flex flex-col h-full overflow-hidden overscroll-none' 
           : `min-h-screen ${isHome || isMarketplace || isAuthUtility ? '' : 'pt-20 md:pt-24'}`
       }`}>
         {isChat ? (

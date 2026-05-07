@@ -65,7 +65,7 @@ export default function Footer() {
   const { user, setIsAuthOpen } = useContext(MyUserContext);
 
   return (
-    <footer className="relative py-20 border-t border-white/5 bg-[#03000a] overflow-hidden">
+    <footer className="relative z-10 py-20 border-t border-white/5 bg-[#03000a] overflow-hidden">
       {/* Subtle Background Glow */}
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[60vw] h-[30vh] bg-primary/5 blur-[120px] rounded-full pointer-events-none" />
 
@@ -74,8 +74,8 @@ export default function Footer() {
           {/* Brand Col */}
           <div className="space-y-6">
             <Link to="/" className="flex items-center gap-2">
-              <div className="w-10 h-10 rounded-2xl bg-primary/20 flex items-center justify-center">
-                <Sparkles className="w-5 h-5 text-primary fill-primary/30" />
+              <div className="w-10 h-10 rounded-2xl bg-white/5 flex items-center justify-center overflow-hidden">
+                <img src="/logo.png" alt="Logo" className="w-full h-full object-cover" />
               </div>
               <span className="text-xl font-black tracking-tighter italic text-white">
                 LudusGen.

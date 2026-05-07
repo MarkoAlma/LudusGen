@@ -20,6 +20,7 @@ const IMAGE_GEN_MODELS = ALL_MODELS.filter(m => m.panelType === 'image' && !m.ne
 const IMAGE_EDIT_MODELS = ALL_MODELS.filter(m => m.panelType === 'image' && m.needsInputImage);
 const AUDIO_SPEECH_MODELS = getAudioSpeechModels();
 const AUDIO_MUSIC_MODELS = ALL_MODELS.filter(m => m.panelType === 'audio' && m.audioType === 'music');
+const HIDDEN_STUDIO_GROUP_IDS = new Set(['twod']);
 
 const CATEGORY_BGS = {
   chat: bgChat,
@@ -249,6 +250,7 @@ export default function AiStudioSidebar({
         {MODEL_GROUPS.map((group) => {
           // Skip Chat group — model switching is now handled by ModelBar at the top
           if (group.id === 'chat') return null;
+          if (HIDDEN_STUDIO_GROUP_IDS.has(group.id)) return null;
 
           // Code group: always open, no accordion toggle (model switching is in ModelBar)
           const isCodeGroup = group.id === 'code';
