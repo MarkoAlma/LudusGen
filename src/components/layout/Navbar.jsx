@@ -146,9 +146,8 @@ export default function Navbar() {
   return (
     <header className="fixed top-0 left-0 right-0 z-[110] transition-all duration-500">
       <div className="max-w-7xl mx-auto px-4 pt-3">
-        <nav className={`relative transition-all duration-500 md:rounded-[2.5rem] md:border md:border-white/10 ${
-          scrolled ? 'md:bg-black/60 md:backdrop-blur-3xl md:py-2 md:px-6 md:shadow-2xl md:scale-[0.99]' : 'md:bg-black/20 md:backdrop-blur-2xl md:py-3 md:px-8 py-2 md:glass-panel'
-        }`}>
+        <nav className={`relative transition-all duration-500 md:rounded-[2.5rem] md:border md:border-white/10 ${scrolled ? 'md:bg-black/60 md:backdrop-blur-3xl md:py-2 md:px-6 md:shadow-2xl md:scale-[0.99]' : 'md:bg-black/20 md:backdrop-blur-2xl md:py-3 md:px-8 py-2 md:glass-panel'
+          }`}>
           <div className="flex items-center justify-between">
             {/* Logo */}
             <Link to="/" className="flex items-center gap-3 group outline-none">
@@ -174,9 +173,8 @@ export default function Navbar() {
                     setStudioDropdownOpen(!studioDropdownOpen);
                   }}
                   onMouseEnter={() => setStudioDropdownOpen(true)}
-                  className={`flex items-center gap-1 px-4 py-2 rounded-xl text-sm font-bold uppercase tracking-widest transition-all ${
-                    location.pathname.startsWith('/chat') ? 'text-primary' : 'text-gray-400 hover:text-white hover:bg-white/5'
-                  }`}
+                  className={`flex items-center gap-1 px-4 py-2 rounded-xl text-sm font-bold uppercase tracking-widest transition-all ${location.pathname.startsWith('/chat') ? 'text-primary' : 'text-gray-400 hover:text-white hover:bg-white/5'
+                    }`}
                 >
                   AI Studio <ChevronDown className={`w-3.5 h-3.5 transition-transform ${studioDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
@@ -390,7 +388,7 @@ export default function Navbar() {
                     onClick={() => { setMobileMenuOpen(false); setIsAuthOpen(true); }}
                     className="w-full p-4 rounded-2xl bg-white text-black font-black uppercase tracking-widest text-center"
                   >
-                    Neural Access
+                    Access Hub
                   </button>
                 )}
               </div>

@@ -101,7 +101,7 @@ const RAW_MODEL_GROUPS = [
                 id: "code_models",
                 label: null,
                 models: [
-                    { id: "google-gemma-3-27b-it", name: "Gemma 3 27B IT", apiModel: "google/gemma-3-27b-it", provider: "nvidia", color: "#4285f4", gradient: "from-blue-400 to-red-400", supportsVision: true, defaultTemperature: 0.8, defaultMaxTokens: 2048, defaultTopP: 0.95, panelType: "chat" },
+                    { id: "google-gemma-3n-e4b-it", name: "Gemma 3n E4B IT", apiModel: "google/gemma-3n-e4b-it", provider: "nvidia", color: "#4285f4", gradient: "from-blue-400 to-red-400", supportsVision: true, defaultTemperature: 0.2, defaultMaxTokens: 512, defaultTopP: 0.7, panelType: "chat" },
                     {
                         id: "gemini-3-flash",
                         name: "Gemini 3 Flash",

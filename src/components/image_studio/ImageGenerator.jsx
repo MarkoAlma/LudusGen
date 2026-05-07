@@ -15,7 +15,7 @@ import { ALL_MODELS } from '../../ai_components/models';
 import { useStudioPanels } from '../../context/StudioPanelContext';
 
 import { API_BASE } from "../../config.js";
-const IMAGE_STUDIO_GENERATION_DISABLED = true;
+const IMAGE_STUDIO_GENERATION_DISABLED = false;
 const IMAGE_STUDIO_SUBSCRIPTION_REQUIRED = "IMAGE_STUDIO_SUBSCRIPTION_REQUIRED";
 const IMAGE_STUDIO_DISABLED_MESSAGE = "Service temporarily unavailable";
 
@@ -165,7 +165,7 @@ negative_prompt field:
 ────────────────────────────
 IMPORTANT: USING VISUAL CONTEXT FROM VISION AI
 ────────────────────────────
-When the user message contains a "VISUAL CONTEXT" section (provided by Gemma 3 27B IT vision analysis),
+When the user message contains a "VISUAL CONTEXT" section (provided by Gemma 3n E4B IT vision analysis),
 use this information to:
 1. Reference specific visual details from the images (exact clothing items, colors, background elements)
 2. Build more precise preservation anchors based on what is actually in the images
