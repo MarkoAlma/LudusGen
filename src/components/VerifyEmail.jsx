@@ -18,7 +18,6 @@ export default function VerifyEmail() {
     const code = searchParams.get('oobCode');
     const mode = searchParams.get('mode');
 
-    console.log('URL params:', { mode, code: code ? 'exists' : 'missing' });
 
     if (!code) {
       if (!oobCode) {
@@ -35,12 +34,10 @@ export default function VerifyEmail() {
     }
 
     if (!oobCode) {
-      console.log('Applying action code:', code);
       setOobCode(code);
 
       applyActionCode(auth, code)
         .then(() => {
-          console.log('Email successfully verified');
           setSearchParams({});
           setSuccess(true);
           setLoading(false);

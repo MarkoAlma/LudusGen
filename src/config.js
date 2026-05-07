@@ -27,7 +27,7 @@ function isPrivateOrLocalUrl(value) {
 }
 
 function resolveApiUrl() {
-  const envApiUrl = import.meta.env.VITE_API_URL;
+  const envApiUrl = import.meta.env?.VITE_API_URL;
   const isLocalPage = isBrowser && isPrivateOrLocalHost(window.location.hostname);
 
   if (envApiUrl && (!isBrowser || isLocalPage || !isPrivateOrLocalUrl(envApiUrl))) {
@@ -42,7 +42,7 @@ export const CONFIG = {
   API_URL: resolveApiUrl(),
 
   // Frontend URL (used for things like auth redirection)
-  FRONTEND_URL: import.meta.env.VITE_FRONTEND_URL || (isBrowser ? window.location.origin : DEFAULT_LOCAL_FRONTEND_URL),
+  FRONTEND_URL: import.meta.env?.VITE_FRONTEND_URL || (isBrowser ? window.location.origin : DEFAULT_LOCAL_FRONTEND_URL),
 };
 
 export const API_BASE = CONFIG.API_URL;

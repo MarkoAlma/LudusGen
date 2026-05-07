@@ -42,5 +42,3 @@ assert(
   emptyBridgeIndex < emptyStateIndex,
   "The empty Tripo state should show the gallery bridge before the empty-state placeholder",
 );
-
-console.log("shared3DHistoryTripoGallerySeparation assertions passed");

@@ -35,5 +35,3 @@ assert.equal(
   true,
   "TrellisGenerator should open the Tripo history tab when the URL targets a Tripo task",
 );
-
-console.log("trellisGeneratorTripoHistoryLoading assertions passed");

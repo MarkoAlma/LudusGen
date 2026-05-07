@@ -22,5 +22,3 @@ assert.match(trellisGenerator, /\/api\/trellis\/availability/);
 const imageGenerator = read("src/components/image_studio/ImageGenerator.jsx");
 assert.match(imageGenerator, /IMAGE_STUDIO_SUBSCRIPTION_REQUIRED/);
 assert.match(imageGenerator, /IMAGE_STUDIO_GENERATION_DISABLED/);
-
-console.log("service unavailable notice usage tests passed");

@@ -1,6 +1,4 @@
-import React, { useRef, useEffect, useCallback, useContext, useState, forwardRef, useImperativeHandle, memo } from "react";
-import { useMotionValueEvent } from "framer-motion";
-import { StudioLayoutContext } from "../../../components/shared/StudioLayout";
+import React, { useRef, useEffect, useCallback, useState, forwardRef, useImperativeHandle, memo } from "react";
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
@@ -596,8 +594,6 @@ const ThreeViewer = memo(forwardRef(({
   color, viewMode, lightMode, showGrid,
   modelUrl, onReady,
   onSegmentProcessing,
-  leftOffset = 0,
-  rightOffset = 0,
   lightStrength = 1,
   lightRotation = 0,
   lightElevation = 45,
@@ -1112,14 +1108,9 @@ const ThreeViewer = memo(forwardRef(({
     return () => el.removeEventListener('wheel', handler);
   }, [onSpinStop]);
 
-  // Cinematic Re-centering logic
-  const ctx = useContext(StudioLayoutContext);
-  const smoothL = ctx?.smoothL;
-  const smoothR = ctx?.smoothR;
-
-  // Post-Cinematic Update: Centering is now handled by StudioLayout container padding.
-  // This avoids double-offsetting and ensures the 3D canvas is always perfectly sized to the visible gap.
-  const updateCameraOffset = (l, r) => {
+  // Centering is handled by the outer StudioLayout width animation, so the viewer only
+  // needs to keep its projection matrix in a neutral, centered state.
+  const updateCameraOffset = () => {
     if (!S.current?.camera) return;
     const canvas = S.current.renderer.domElement;
     if (!canvas) return;
@@ -1133,22 +1124,9 @@ const ThreeViewer = memo(forwardRef(({
     S.current.markDirty?.();
   };
 
-  // Synchronize with motion values if they exist
-  useMotionValueEvent(smoothL || { get: () => leftOffset, on: () => { } }, "change", (latest) => {
-    updateCameraOffset(latest, smoothR?.get() || 0);
-  });
-  useMotionValueEvent(smoothR || { get: () => rightOffset, on: () => { } }, "change", (latest) => {
-    updateCameraOffset(smoothL?.get() || 0, latest);
-  });
-
-  // Initial sync and fallback for non-motion props
   useEffect(() => {
-    if (smoothL && smoothR) {
-      updateCameraOffset(smoothL.get(), smoothR.get());
-    } else {
-      updateCameraOffset(leftOffset, rightOffset);
-    }
-  }, [leftOffset, rightOffset, smoothL, smoothR]);
+    updateCameraOffset();
+  }, []);
 
 
   const onPointerDown = useCallback((e) => {

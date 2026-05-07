@@ -1,11 +1,10 @@
-import React, { lazy, Suspense, useState, useRef, useContext, useCallback, forwardRef, useImperativeHandle } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { lazy, Suspense, useState, useRef, useCallback, forwardRef, useImperativeHandle } from 'react';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
   Box, Download, Camera, RotateCcw, Sparkles,
   Grid3x3, Move3d, Layers, Play, Square, AlertCircle, ChevronDown, ChevronUp, SlidersHorizontal,
 } from 'lucide-react';
 
-import { StudioLayoutContext } from '../shared/StudioLayout';
 import { setCameraPreset } from '../../ai_components/meshy/viewer/threeHelpers';
 import { IconBtn, Tooltip } from '../../ai_components/meshy/ui/Primitives';
 import LightingControls from '../../ai_components/meshy/viewer/LightingControls';
@@ -16,10 +15,15 @@ import {
 
 const ThreeViewer = lazy(() => import('../../ai_components/meshy/viewer/ThreeViewer'));
 
-// Animated progress bar
 const PBar = ({ value }) => (
-  <div className="w-full h-[3px] rounded-full bg-white/10 overflow-hidden mt-6">
-    <motion.div
+  <div
+    className="w-full h-[3px] rounded-full bg-white/10 overflow-hidden mt-4"
+    role="progressbar"
+    aria-valuemin={0}
+    aria-valuemax={100}
+    aria-valuenow={Math.round(value)}
+  >
+    <Motion.div
       initial={{ width: 0 }}
       animate={{ width: `${value}%` }}
       transition={{ duration: 0.8, ease: 'easeOut' }}
@@ -28,23 +32,33 @@ const PBar = ({ value }) => (
   </div>
 );
 
-// Status → progress % mapping (smooth indeterminate animation fallback)
-const STATUS_PROGRESS = {
-  pending: 45,
-  running: 70,
-  succeeded: 100,
-};
+function getTrellisProgressLabel(progress) {
+  if (progress >= 96) return 'Preparing Preview';
+  if (progress >= 72) return 'Refining Mesh';
+  if (progress >= 42) return 'Building Geometry';
+  if (progress >= 16) return 'Sampling Structure';
+  return 'Submitting Request';
+}
 
-// Status → human-readable label for the progress area
-const STATUS_LABEL = {
-  pending: 'Initializing spatial lattice…',
-  running: 'Assembling neural voxel mesh…',
-  succeeded: 'Mesh complete',
-};
+const TRELLIS_LEGACY_MODEL_ERROR = /Trellis API[\s\S]*(?:3D|model|modellt)|Pr(?:Ă|Ä)|r(?:ö|Ă|Ä).*prompt/i;
+const MOJIBAKE_MARKERS = /[ĂÄÅ]/;
+
+function getTrellisErrorDisplayMessage(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  if (TRELLIS_LEGACY_MODEL_ERROR.test(text)) {
+    return 'The Trellis API response did not include a 3D model. Try a shorter prompt or another style.';
+  }
+  if (MOJIBAKE_MARKERS.test(text)) {
+    return 'Generation failed. Please adjust parameters and try again.';
+  }
+  return text;
+}
 
 const TrellisWorkspace = forwardRef(function TrellisWorkspace({
   modelUrl,
   genStatus,
+  generationProgress = 0,
   errorMsg,
   activeItem,
   onDownload,
@@ -75,8 +89,9 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
   const { isCompactHud, hudCollapsed, setHudCollapsed } = useCompactHudCollapse();
   const topHudExpanded = !isCompactHud || !hudCollapsed;
 
-  const progressValue = STATUS_PROGRESS[genStatus] ?? 0;
-  const progressLabel = STATUS_LABEL[genStatus] ?? '';
+  const progressValue = Math.max(0, Math.min(100, Math.round(Number(generationProgress) || 0)));
+  const progressLabel = getTrellisProgressLabel(progressValue);
+  const displayErrorMsg = getTrellisErrorDisplayMessage(errorMsg);
 
   const camP = useCallback((p) => {
     if (sceneRef.current) {
@@ -104,7 +119,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
             <p className="text-[10px] font-black uppercase tracking-[0.26em] text-white/75 italic">Viewer Controls</p>
             <p className="text-[9px] font-bold text-white/30 tracking-[0.12em] uppercase mt-1 max-[650px]:hidden">Orbit, light, grid, background</p>
           </div>
-          <motion.button
+          <Motion.button
             whileTap={{ scale: 0.97 }}
             type="button"
             onClick={() => setHudCollapsed((value) => !value)}
@@ -112,7 +127,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
           >
             <SlidersHorizontal className="h-4 w-4 text-primary" />
             {hudCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-          </motion.button>
+          </Motion.button>
         </div>
 
         {topHudExpanded && (
@@ -189,38 +204,42 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
 
         <AnimatePresence>
           {isPending && (
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="absolute inset-0 z-50 bg-[#0a0a0f]/90 backdrop-blur-3xl flex flex-col items-center justify-center text-center px-5 py-8 sm:p-10"
+              className="absolute inset-0 z-50 bg-[#050508]/72 backdrop-blur-xl flex items-center justify-center px-5 py-8 sm:p-10"
             >
-              <div className="relative group">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-[2rem] bg-primary/10 border border-primary/20 flex items-center justify-center mb-8 sm:mb-10 shadow-primary-heavy animate-pulse">
-                  <Sparkles className="w-8 h-8 sm:w-10 sm:h-10 text-primary" />
+              <div className="w-full max-w-[22rem] rounded-2xl border border-white/10 bg-[#0a0a10]/78 p-5 text-left shadow-[0_18px_60px_rgba(0,0,0,0.34),0_0_36px_rgba(138,43,226,0.10)]">
+                <div className="mb-4 flex items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 shadow-[0_0_24px_rgba(138,43,226,0.14)]">
+                    <Sparkles className="h-5 w-5 text-primary" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-[15px] font-black italic uppercase tracking-[0.18em] text-white">
+                      Generating Trellis Model
+                    </h2>
+                    <p className="mt-1 text-[9px] font-black uppercase tracking-[0.24em] text-primary/60">
+                      Geometry pass in progress
+                    </p>
+                  </div>
                 </div>
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ repeat: Infinity, duration: 8, ease: "linear" }}
-                  className="absolute -inset-4 rounded-full border border-dashed border-white/5"
-                />
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-white italic tracking-[0.16em] sm:tracking-[0.2em] uppercase mb-4">Spatial Forge Active</h2>
-              <p className="text-primary/60 max-w-sm font-bold text-[10px] uppercase tracking-[0.24em] sm:tracking-[0.4em] leading-relaxed mb-8 opacity-80">
-                Assembling neural voxels into high-fidelity mesh clusters
-              </p>
-              <div className="w-full max-w-64">
                 <PBar value={progressValue} />
-                <p className="text-[10px] font-mono text-zinc-600 mt-4 tracking-widest uppercase">
-                  {progressLabel}
-                </p>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <p className="text-[9px] font-black uppercase tracking-[0.22em] text-zinc-500">
+                    {progressLabel}
+                  </p>
+                  <p className="text-[10px] font-black tabular-nums text-primary">
+                    {progressValue}%
+                  </p>
+                </div>
               </div>
-            </motion.div>
+            </Motion.div>
           )}
         </AnimatePresence>
 
         {/* ── Failed State ── */}
         <AnimatePresence>
           {genStatus === 'failed' && !isPending && (
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.97 }}
@@ -228,7 +247,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
               className="absolute inset-0 z-50 bg-[#0a0a0f]/92 backdrop-blur-3xl flex flex-col items-center justify-center text-center px-5 py-8 sm:p-10"
             >
               {/* Error icon */}
-              <motion.div
+              <Motion.div
                 initial={{ scale: 0.8 }}
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 20, delay: 0.05 }}
@@ -236,7 +255,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
                 style={{ boxShadow: '0 0 40px rgba(239,68,68,0.15), inset 0 1px 0 rgba(255,255,255,0.04)' }}
               >
                 <AlertCircle className="w-10 h-10 text-red-400" />
-              </motion.div>
+              </Motion.div>
 
               {/* Title */}
               <h2 className="text-2xl font-black text-white italic tracking-[0.2em] uppercase mb-4">
@@ -244,8 +263,8 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
               </h2>
 
               {/* Error message card */}
-              {errorMsg && (
-                <motion.div
+              {displayErrorMsg && (
+                <Motion.div
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1, duration: 0.25 }}
@@ -258,9 +277,9 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
                   }}
                 >
                   <p className="text-red-300/90 font-bold text-xs leading-relaxed break-words">
-                    {errorMsg}
+                    {displayErrorMsg}
                   </p>
-                </motion.div>
+                </Motion.div>
               )}
 
               {/* Hint */}
@@ -269,13 +288,13 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
               </p>
 
               {/* Subtle animated ring */}
-              <motion.div
+              <Motion.div
                 animate={{ rotate: -360 }}
                 transition={{ repeat: Infinity, duration: 12, ease: 'linear' }}
                 className="absolute w-48 h-48 rounded-full"
                 style={{ border: '1px dashed rgba(239,68,68,0.06)', pointerEvents: 'none' }}
               />
-            </motion.div>
+            </Motion.div>
           )}
         </AnimatePresence>
 
@@ -328,7 +347,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
               <IconBtn icon={<Layers className="w-4 h-4" />} tip="Top View" onClick={() => camP("top")} />
             </div>
 
-            <motion.button
+            <Motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => setAutoSpin(!autoSpin)}
@@ -337,11 +356,11 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
             >
               {autoSpin ? <Square className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
               <span className="hidden sm:inline">{autoSpin ? "Stop Spinner" : "Start Spinner"}</span>
-            </motion.button>
+            </Motion.button>
 
             <div className="w-px h-5 bg-white/5 mx-1" />
 
-            <motion.button
+            <Motion.button
               whileHover={{ scale: 1.05, backgroundColor: 'rgba(255,255,255,0.1)' }}
               whileTap={{ scale: 0.95 }}
               onClick={onDownload}
@@ -350,7 +369,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Production Export</span>
-            </motion.button>
+            </Motion.button>
           </div>
         </div>
 

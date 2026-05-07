@@ -15,10 +15,12 @@ const PANEL_META = {
   audio: { icon: Volume2, label: 'Audio', color: '#10b981', glow: 'rgba(16,185,129,0.35)' },
   music: { icon: Music2, label: 'Music', color: '#06b6d4', glow: 'rgba(6,182,212,0.35)' },
   threed: { icon: Box, label: '3D', color: '#a78bfa', glow: 'rgba(167,139,250,0.35)' },
-  trellis: { icon: Layers, label: 'Trellis', color: '#38bdf8', glow: 'rgba(56,189,248,0.35)' },
+  trellis: { icon: Layers, label: 'Trellis', color: '#a78bfa', glow: 'rgba(167,139,250,0.35)' },
   tripo: { icon: Cpu, label: 'Tripo', color: '#d946ef', glow: 'rgba(217,70,239,0.35)' },
   // meshy: { icon: LayoutGrid, label: 'Meshy', color: '#f97316', glow: 'rgba(249,115,22,0.35)' },
 };
+
+const AUTO_SEEN_PANELS = new Set(['image', 'audio', 'trellis']);
 
 const STATUS_META = {
   running: { label: 'Running', ring: true },
@@ -327,10 +329,11 @@ export default function JobQueueWidget({ onOpenJob, activeChatSessionId, activeM
   }, [activePanelType, activeChatSessionId, jobs, updateJob]);
 
   React.useEffect(() => {
-    if (activePanelType !== 'image' && activePanelType !== 'audio') return;
+    if (!AUTO_SEEN_PANELS.has(activePanelType)) return;
 
     jobs.forEach((job) => {
       if (
+        AUTO_SEEN_PANELS.has(job.panelType) &&
         job.panelType === activePanelType &&
         (job.status === 'done' || job.status === 'error') &&
         !job.seenAt
@@ -347,11 +350,11 @@ export default function JobQueueWidget({ onOpenJob, activeChatSessionId, activeM
         job.sessionId &&
         activeChatSessionId === job.sessionId;
       const isForegroundMediaJob =
-        (job.panelType === 'image' || job.panelType === 'audio') &&
+        AUTO_SEEN_PANELS.has(job.panelType) &&
         activeMediaJob?.panelType === job.panelType &&
         activeMediaJob?.jobId === job.id;
       const isActiveMediaPanelCompletedJob =
-        (job.panelType === 'image' || job.panelType === 'audio') &&
+        AUTO_SEEN_PANELS.has(job.panelType) &&
         activePanelType === job.panelType &&
         (job.status === 'done' || job.status === 'error');
 

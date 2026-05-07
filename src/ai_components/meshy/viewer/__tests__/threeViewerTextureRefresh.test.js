@@ -94,5 +94,3 @@ assert(
   helperSource.includes("registerPendingTextureRefreshes(s, n.material, token);"),
   "Each loaded mesh should register a redraw hook for textures that finish after the first frame",
 );
-
-console.log("threeViewer texture refresh assertions passed");

@@ -164,9 +164,23 @@ export default function Retopo({
           title="Output the mesh using 4-sided faces (quads). Forces FBX format output."
         />
       </div>
-      <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-        <button className={"tp-topo-btn" + (quad ? " sel" : "")} onClick={() => handleSetQuad(true)}>Quad</button>
-        <button className={"tp-topo-btn" + (!quad ? " sel" : "")} onClick={() => handleSetQuad(false)}>Triangle</button>
+      <div className="tp-flat-segment-row" style={{ display: "flex", gap: 0, marginBottom: 10 }}>
+        <button
+          type="button"
+          className={"tp-topo-btn" + (quad ? " sel" : "")}
+          aria-pressed={quad}
+          onClick={() => handleSetQuad(true)}
+        >
+          Quad
+        </button>
+        <button
+          type="button"
+          className={"tp-topo-btn" + (!quad ? " sel" : "")}
+          aria-pressed={!quad}
+          onClick={() => handleSetQuad(false)}
+        >
+          Triangle
+        </button>
       </div>
 
       {/* Quad warning */}

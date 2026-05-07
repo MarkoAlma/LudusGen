@@ -27,5 +27,3 @@ assert.equal(
   true,
   "generated multiview image sets should stay auto-selected for the image workflow",
 );
-
-console.log("tripoAutoSelectionPolicy assertions passed");

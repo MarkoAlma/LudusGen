@@ -65,5 +65,3 @@ function createStateWithTexturedMesh() {
 
   assert.equal(state.mesh.material, state.originalMaterial, "RGB mode should restore the original lit material");
 }
-
-console.log("threeHelpersViewMode assertions passed");

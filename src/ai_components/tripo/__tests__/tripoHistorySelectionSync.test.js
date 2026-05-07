@@ -39,5 +39,3 @@ assert.equal(
   false,
   "automatic viewer refresh should not overwrite the manual history selection",
 );
-
-console.log("tripoHistorySelectionSync assertions passed");

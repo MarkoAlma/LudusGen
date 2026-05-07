@@ -2,6 +2,12 @@ import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Type, Sliders, Box, Zap, RotateCcw, Shuffle, Hash, AlertCircle } from 'lucide-react';
 import { STYLE_OPTIONS, TRELLIS_PRESETS } from '../../ai_components/trellis/Constants';
+import {
+  TRELLIS_CFG_SCALE_MAX,
+  TRELLIS_CFG_SCALE_MIN,
+  TRELLIS_SAMPLING_STEPS_MAX,
+  TRELLIS_SAMPLING_STEPS_MIN,
+} from '../../ai_components/trellis/trellisContract';
 import ServiceUnavailableNotice from '../shared/ServiceUnavailableNotice';
 
 /* ── Glass Card primitive ── */
@@ -106,6 +112,8 @@ export default function TrellisControls({
   params, setParams,
   onGenerate, isRunning,
   disabledReason = '',
+  promptLength = 0,
+  promptMaxLength = 77,
   enhancing, onEnhance, onDechant,
   enhanceError,
   customPreset, handleSaveCustomPreset, onDeleteCustomPreset,
@@ -218,6 +226,14 @@ export default function TrellisControls({
               rows={8}
               className="w-full bg-transparent p-3 text-[12px] text-zinc-300 placeholder-zinc-700 focus:outline-none resize-none leading-tight"
             />
+            <div className="flex items-center justify-between px-3 pb-3">
+              <span className="text-[8px] font-black uppercase tracking-[0.24em] text-zinc-600">
+                Style count is included in the Trellis limit
+              </span>
+              <span className={`text-[9px] font-black tabular-nums ${promptLength > promptMaxLength ? 'text-red-400' : 'text-zinc-500'}`}>
+                {promptLength}/{promptMaxLength}
+              </span>
+            </div>
           </GlassCard>
           <div className="flex gap-1.5">
             <button onClick={onEnhance} disabled={enhancing || !prompt.trim()} className="flex-1 py-2 rounded-xl border border-white/5 bg-white/[0.03] text-[8px] font-black uppercase tracking-widest text-zinc-500 hover:text-white transition-all disabled:opacity-20 flex items-center justify-center gap-1.5">
@@ -249,14 +265,14 @@ export default function TrellisControls({
             <TrellisSlider
               label="SLAT CFG"
               value={params.slat_cfg_scale}
-              min={1} max={20} step={0.5}
+              min={TRELLIS_CFG_SCALE_MIN} max={TRELLIS_CFG_SCALE_MAX} step={0.5}
               onChange={(v) => setParams(prev => ({ ...prev, slat_cfg_scale: v }))}
               onReset={() => handleResetParam('slat_cfg_scale', 7.5)}
             />
             <TrellisSlider
               label="SS CFG"
               value={params.ss_cfg_scale}
-              min={1} max={20} step={0.5}
+              min={TRELLIS_CFG_SCALE_MIN} max={TRELLIS_CFG_SCALE_MAX} step={0.5}
               onChange={(v) => setParams(prev => ({ ...prev, ss_cfg_scale: v }))}
               onReset={() => handleResetParam('ss_cfg_scale', 7.5)}
             />
@@ -264,14 +280,14 @@ export default function TrellisControls({
             <TrellisSlider
               label="SLAT Steps"
               value={params.slat_sampling_steps}
-              min={5} max={50} step={1}
+              min={TRELLIS_SAMPLING_STEPS_MIN} max={TRELLIS_SAMPLING_STEPS_MAX} step={1}
               onChange={(v) => setParams(prev => ({ ...prev, slat_sampling_steps: v }))}
               onReset={() => handleResetParam('slat_sampling_steps', 25)}
             />
             <TrellisSlider
               label="SS Steps"
               value={params.ss_sampling_steps}
-              min={5} max={50} step={1}
+              min={TRELLIS_SAMPLING_STEPS_MIN} max={TRELLIS_SAMPLING_STEPS_MAX} step={1}
               onChange={(v) => setParams(prev => ({ ...prev, ss_sampling_steps: v }))}
               onReset={() => handleResetParam('ss_sampling_steps', 25)}
             />

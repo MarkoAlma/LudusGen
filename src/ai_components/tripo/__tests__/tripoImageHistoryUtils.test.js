@@ -26,6 +26,18 @@ import {
 
 {
   const item = {
+    model_url: "/api/marketplace/assets/asset_123/download?inline=1",
+    previewImageUrl: "/api/marketplace/assets/asset_123/preview",
+  };
+
+  assert.equal(
+    getModelPreviewImageUrl(item),
+    "https://ludusgen-backend.onrender.com/api/marketplace/assets/asset_123/preview",
+  );
+}
+
+{
+  const item = {
     model_url: "https://cdn.example.test/model.fbx",
     rawOutput: {
       rendered_image: { url: "https://cdn.example.test/raw-render.png" },
@@ -51,5 +63,3 @@ import {
     "https://cdn.example.test/front.webp",
   ]);
 }
-
-console.log("tripoImageHistoryUtils assertions passed");

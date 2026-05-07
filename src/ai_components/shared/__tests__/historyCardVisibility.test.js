@@ -17,5 +17,3 @@ assert.match(
   /\bisVisible\b/,
   "HistoryCard must rerun thumbnail loading after IntersectionObserver marks it visible"
 );
-
-console.log("historyCardVisibility tests passed");

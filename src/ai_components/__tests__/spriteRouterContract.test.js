@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const panelSource = readFileSync(resolve(__dirname, "../sprite/SpriteSheetPanel.jsx"), "utf8");
+const imagePanelSource = readFileSync(resolve(__dirname, "../ImagePanel.jsx"), "utf8");
 const clientSource = readFileSync(resolve(__dirname, "../../api/client.js"), "utf8");
 const modelsSource = readFileSync(resolve(__dirname, "../models.js"), "utf8");
 
@@ -93,4 +94,13 @@ assert(
   "2D model metadata should describe the Smart Sprite Router instead of a Segmind-only model",
 );
 
-console.log("spriteRouterContract assertions passed");
+assert(
+  panelSource.includes("service temporarily unavailable"),
+  "2D sprite panel should show a service temporarily unavailable notice when the 2D API is unavailable",
+);
+
+assert.equal(
+  imagePanelSource.includes("service temporarily unavailable"),
+  false,
+  "Image panel should not inherit the 2D service unavailable notice",
+);

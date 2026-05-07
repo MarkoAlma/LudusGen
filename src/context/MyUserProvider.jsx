@@ -34,18 +34,13 @@ useEffect(() => {
   const navEl = document.getElementById("top-nav");
   if (navEl) setNavHeight(navEl.offsetHeight);
 }, []);
-  useEffect(() => {
-    console.log("A 2fa változott", is2FAEnabled);
-  }, [is2FAEnabled]);
 
   // Firebase Auth State Listener
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
-      console.log("Auth state changed:", currentUser?.email ?? "null");
 
       if (currentUser) {
         if (!currentUser.emailVerified) {
-          console.log("❌ Email not verified, signing out");
           await signOut(auth);
           setUser(null);
           setIs2FAEnabled(false);
@@ -119,7 +114,6 @@ useEffect(() => {
 
       if (response.data.success) {
         setIs2FAEnabled(response.data.is2FAEnabled);
-        console.log("2FA Status loaded:", response.data.is2FAEnabled);
       }
     } catch (error) {
       console.error("Error fetching 2FA status:", error);
@@ -165,10 +159,6 @@ useEffect(() => {
     }
   };
 
-  useEffect(() => {
-    console.log("msg változott:", msg);
-  }, [msg]);
-
   // Regisztráció
   const signUpUser = async (email, password, display_name, setLoading) => {
     try {
@@ -209,7 +199,6 @@ useEffect(() => {
       );
 
       if (check2FAResponse.data.requires2FA) {
-        console.log("2FA required for user:", email);
 
         try {
           const validateResponse = await axios.post(
@@ -248,7 +237,6 @@ useEffect(() => {
       setMsg({ signIn: true, kijelentkezes: "Successfully logged in!" });
       return { requires2FA: false };
     } catch (error) {
-      console.log(error);
       setMsg({ incorrectSignIn: error.message });
       setLoading(false);
       return { requires2FA: false };
@@ -281,7 +269,6 @@ useEffect(() => {
 
       const email = result.user.email;
 
-      console.log("Google popup completed for:", email);
 
       const check2FAResponse = await axios.post(
         `${API_BASE}/api/check-2fa-required`,
@@ -290,7 +277,6 @@ useEffect(() => {
 
       if (check2FAResponse.data.requires2FA) {
         setIs2FAEnabled(true);
-        console.log("2FA required, signing out temporarily");
 
         const firebaseIdToken = await result.user.getIdToken();
         await signOut(auth);
@@ -320,7 +306,6 @@ useEffect(() => {
         return { requires2FA: false };
       }
 
-      console.log("✅ Google sign-in successful (no 2FA)");
       setMsg({ signIn: true, kijelentkezes: "Successfully logged in!" });
       setIsAuthOpen(false);
       setShowNavbar(true);
@@ -344,7 +329,6 @@ useEffect(() => {
       await requestPasswordReset(email);
       setMsg({ resetSent: "If the account exists, we sent the email." });
     } catch (error) {
-      console.log(error);
       setMsg({ incorrectResetPwEmail: getPasswordResetErrorMessage(error) });
     }
   };

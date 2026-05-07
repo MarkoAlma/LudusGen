@@ -53,5 +53,3 @@ assert(
   source.includes("hidden sm:inline") && source.includes("px-2 sm:px-4"),
   "Trellis HUD controls should compact labels and spacing on mobile",
 );
-
-console.log("trellis workspace responsive assertions passed");

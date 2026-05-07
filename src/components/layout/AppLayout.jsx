@@ -22,7 +22,7 @@ export default function AppLayout({ children, hideNav = false, hideFooter = fals
     <>
       {!isForum && !isAuthUtility && !isAccountPage && <Background />}
       {!hideNav && <Navbar />}
-      <main className={`relative z-10 ${
+      <main className={`relative z-20 ${
         isChat 
           ? 'ludus-chat-shell flex flex-col overflow-hidden' 
           : `min-h-screen ${isHome || isMarketplace || isAuthUtility ? '' : 'pt-20 md:pt-24'}`

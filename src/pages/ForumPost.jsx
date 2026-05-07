@@ -1170,7 +1170,6 @@ export default function ForumPost({
         slug: post.slug,
         ...extraData
       });
-      console.log("[ForumPost] Notification created:", { recipientId, type, text, ...extraData });
     } catch (e) {
       console.error("[ForumPost] Failed to create notification:", e);
     }
@@ -1256,7 +1255,6 @@ export default function ForumPost({
         return dateB - dateA;
       });
 
-      console.log(`[ForumPost] ${assembled.length} comments loaded (static order)`);
 
       if (assembled.length === 0 && (typeof post.id === 'number' || String(post.id).length < 5)) {
         setComments(INITIAL_COMMENTS);
@@ -1301,7 +1299,6 @@ export default function ForumPost({
       };
 
       await addDoc(collection(db, "forum_comments"), nc);
-      console.log("[ForumPost] Comment saved to Firebase");
       fetchComments(); // Refresh after submission
 
 
@@ -1343,7 +1340,6 @@ export default function ForumPost({
       };
 
       await addDoc(collection(db, "forum_comments"), nr);
-      console.log("[ForumPost] Reply saved to Firebase (parentId:", parentId, ")");
       fetchComments(); // Frissítés beküldés után
 
 
@@ -1504,7 +1500,6 @@ export default function ForumPost({
 
 
   if (!post) return null;
-  post && console.log(post);
 
 
   return (

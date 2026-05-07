@@ -70,5 +70,3 @@ const ready = (label) => ({ label, token: `${label}-token` });
   assert.equal(hasTaskImagePreview({ previewImageUrls: ["https://example.com/front.png"] }), true);
   assert.equal(hasTaskImagePreview({ previewImageUrls: [] }), false);
 }
-
-console.log("multiviewUtils assertions passed");

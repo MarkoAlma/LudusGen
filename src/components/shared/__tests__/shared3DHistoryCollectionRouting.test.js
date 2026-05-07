@@ -31,5 +31,3 @@ assert(
   trellisGeneratorSource.includes("trellis: 'trellis_history'"),
   "TrellisGenerator should keep the Trellis tab on trellis_history",
 );
-
-console.log("shared3DHistoryCollectionRouting assertions passed");

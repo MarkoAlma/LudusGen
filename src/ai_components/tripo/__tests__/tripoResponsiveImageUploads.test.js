@@ -45,5 +45,3 @@ assert(
     tripoPanelSource.includes(".tp-thumb-remove-btn"),
   "TripoPanel responsive stylesheet should override fixed upload sizing and normalize thumbnail buttons on mobile",
 );
-
-console.log("tripoResponsiveImageUploads assertions passed");

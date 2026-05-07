@@ -760,7 +760,6 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
       }
     } catch (err) {
       if (err.name === 'AbortError' || signal.aborted) {
-        console.log('Image generation aborted by user.');
         return;
       }
       setError(err.message);
@@ -852,7 +851,6 @@ export default function ImageGenerator({ selectedModel, onModelChange, onGallery
       }
     } catch (err) {
       if (err.name === 'AbortError' || signal.aborted) {
-        console.log('Image upscale aborted by user.');
         return;
       }
       setError(err.message);

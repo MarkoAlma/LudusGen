@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const source = readFileSync(resolve(__dirname, "../TripoPanel.jsx"), "utf8");
+const source = readFileSync(resolve(__dirname, "../TripoPanel.jsx"), "utf8").replace(/\r\n/g, "\n");
 
 const effectStart = source.indexOf(
   "useEffect(() => {\n    const pending = _pendingModel;",
@@ -26,5 +26,3 @@ assert(
     block.includes("fetchProxy(pending.url, pending.taskId"),
   "pending restore should reload the model through the proxied history path",
 );
-
-console.log("tripoPendingModelRestoreProxy assertions passed");

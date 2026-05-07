@@ -25,5 +25,3 @@ assert(
     refreshBlock.includes("await fetch2FAStatus(auth.currentUser);"),
   "refresh2FAStatus must not pass the merged app user into fetch2FAStatus because it may not have getIdToken",
 );
-
-console.log("myUserProvider 2FA token source assertions passed");

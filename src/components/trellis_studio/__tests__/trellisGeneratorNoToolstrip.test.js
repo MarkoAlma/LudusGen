@@ -36,5 +36,3 @@ assert.equal(
   true,
   "TrellisGenerator should still render the main Trellis controls panel",
 );
-
-console.log("trellisGeneratorNoToolstrip assertions passed");

@@ -39,5 +39,13 @@ assert(
   source.includes("viewerReadyTick") && source.includes("setViewerReadyTick"),
   "ThreeViewer should retry a pending modelUrl once the WebGL scene is initialized",
 );
-
-console.log("threeViewer model lifecycle assertions passed");
+assert.equal(
+  source.includes("useMotionValueEvent"),
+  false,
+  "ThreeViewer should not subscribe to sidebar spring ticks because the viewer canvas is already centered by the outer layout",
+);
+assert.equal(
+  source.includes("StudioLayoutContext"),
+  false,
+  "ThreeViewer should stay decoupled from StudioLayout motion values so sidebar animations do not invalidate WebGL frames",
+);

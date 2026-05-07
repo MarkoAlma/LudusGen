@@ -188,6 +188,10 @@
     background: rgba(0, 0, 0, 0.86) !important;
   }
 
+  .marketplace-mobile-composite .marketplace-report-modal-backdrop {
+    background: #020104 !important;
+  }
+
   .marketplace-mobile-composite .marketplace-modal-panel {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -197,6 +201,11 @@
     will-change: opacity;
     -webkit-overflow-scrolling: touch;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+  }
+
+  .marketplace-mobile-composite .marketplace-report-modal-panel {
+    background: #08040c !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
   }
 
   .marketplace-mobile-composite .marketplace-modal-detail,

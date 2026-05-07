@@ -25,5 +25,3 @@ assert(
   source.includes('resolveTaskFailure(inst, "Task access expired after backend restart")'),
   "useActiveTasksPoller should surface a stable forbidden-task recovery message",
 );
-
-console.log("useActiveTasksPoller missing-task assertions passed");

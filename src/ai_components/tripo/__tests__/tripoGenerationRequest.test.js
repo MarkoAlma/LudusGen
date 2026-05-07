@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import {
+  TRIPO_SEED_MAX,
   buildGenerateImageSubmission,
   buildImageToModelSubmission,
+  buildTripoSeedParams,
+  getTripoModelCaps,
   MAX_IMAGE_TO_MODEL_BATCH,
 } from "../tripoGenerationRequest.js";
 
@@ -15,6 +18,17 @@ const baseBody = {
   geometry_quality: "detailed",
   enable_image_autofix: true,
 };
+
+{
+  const v31Caps = getTripoModelCaps("v3.1-20260211");
+  assert.equal(v31Caps.texture, true);
+  assert.equal(v31Caps.quad, true);
+  assert.equal(v31Caps.modelSeed, true);
+
+  const legacyCaps = getTripoModelCaps("v1.4-20240625");
+  assert.equal(legacyCaps.texture, true);
+  assert.equal(legacyCaps.modelSeed, false);
+}
 
 {
   const imageRef = { type: "png", file_token: "single-token" };
@@ -39,6 +53,53 @@ const baseBody = {
   assert.equal(result.body.file, undefined);
   assert.equal(result.body.texture_quality, "detailed");
   assert.equal(result.body.geometry_quality, "detailed");
+}
+
+{
+  const samples = [0, 0.5, 0.75];
+  const result = buildTripoSeedParams({
+    modelVersion: "v3.1-20260211",
+    textureEnabled: true,
+    modelSeed: null,
+    imageSeed: undefined,
+    textureSeed: null,
+    random: () => samples.shift(),
+  });
+
+  assert.equal(result.model_seed, 0);
+  assert.equal(result.image_seed, Math.floor((TRIPO_SEED_MAX + 1) * 0.5));
+  assert.equal(result.texture_seed, Math.floor((TRIPO_SEED_MAX + 1) * 0.75));
+}
+
+{
+  const result = buildTripoSeedParams({
+    modelVersion: "Turbo-v1.0-20250506",
+    textureEnabled: false,
+    modelSeed: 0,
+    imageSeed: null,
+    textureSeed: null,
+    random: () => {
+      throw new Error("random should not be called for explicit or unsupported seeds");
+    },
+  });
+
+  assert.deepEqual(result, { model_seed: 0 });
+}
+
+{
+  const samples = [0.1, 0.2, 0.3];
+  const result = buildTripoSeedParams({
+    modelVersion: "P1-20260311",
+    textureEnabled: false,
+    modelSeed: null,
+    imageSeed: null,
+    textureSeed: null,
+    random: () => samples.shift(),
+  });
+
+  assert.equal(result.model_seed, Math.floor((TRIPO_SEED_MAX + 1) * 0.1));
+  assert.equal(result.image_seed, Math.floor((TRIPO_SEED_MAX + 1) * 0.2));
+  assert.equal(result.texture_seed, undefined);
 }
 
 assert.throws(
@@ -144,5 +205,3 @@ assert.throws(
   assert.deepEqual(result.body.file, { type: "png", file_token: "sent-png" });
   assert.equal(result.body.files, undefined);
 }
-
-console.log("tripoGenerationRequest assertions passed");

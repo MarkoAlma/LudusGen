@@ -10,5 +10,3 @@ assert(
   source.includes("forceContextLoss"),
   "ThreeViewer should explicitly force WebGL context loss during cleanup so repeated dev remounts do not exhaust the browser context limit",
 );
-
-console.log("threeViewer WebGL cleanup assertions passed");

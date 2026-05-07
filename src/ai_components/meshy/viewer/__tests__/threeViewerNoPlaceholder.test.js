@@ -17,5 +17,3 @@ assert.equal(
   false,
   "ThreeViewer interactions should not fall back to rotating a placeholder mesh",
 );
-
-console.log("threeViewer no-placeholder assertions passed");
