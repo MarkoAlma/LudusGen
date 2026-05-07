@@ -139,6 +139,15 @@ function resolveMarketplaceMediaUrl(url) {
   return value.startsWith('/api/') ? `${String(API_BASE).replace(/\/$/, '')}${value}` : value;
 }
 
+function getAssetPreviewUrl(asset, { includePublicFallback = false } = {}) {
+  const directPreviewUrl = resolveMarketplaceMediaUrl(asset?.previewUrl);
+  if (directPreviewUrl) return directPreviewUrl;
+  if (includePublicFallback && asset?.type === '3d' && asset?.id) {
+    return resolveMarketplaceMediaUrl(`/api/marketplace/assets/${asset.id}/preview`);
+  }
+  return null;
+}
+
 function normalizeMarketplaceHistorySourceCollection(sourceCollection, defaultCollection = '') {
   const raw = String(sourceCollection || defaultCollection || '').trim();
   const aliases = {
@@ -222,6 +231,18 @@ function hydrateAssetForViewer(asset, ownedAssetIds = new Set(), viewerId = '', 
   };
 }
 
+function mergeMarketplaceAssetForCard(item, hydratedAsset) {
+  return {
+    ...item,
+    ...hydratedAsset,
+    previewUrl: hydratedAsset.previewUrl || item.previewUrl || null,
+    modelPreviewUrl: hydratedAsset.modelPreviewUrl || item.modelPreviewUrl || null,
+    modelUrl: hydratedAsset.modelUrl || item.modelUrl || null,
+    metadata: hydratedAsset.metadata || item.metadata || null,
+    metrics: hydratedAsset.metrics || item.metrics || {},
+  };
+}
+
 function triggerBlobDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -298,7 +319,7 @@ function MarketplaceOwnedModelViewer({ asset, fallback }) {
 function MarketplaceModelPreview({ asset }) {
   const imageFallback = (
     <ResolvedModelThumb
-      previewUrl={resolveMarketplaceMediaUrl(asset.previewUrl) || null}
+      previewUrl={getAssetPreviewUrl(asset, { includePublicFallback: true })}
       modelUrl={null}
       taskId={asset.source?.taskId || asset.tripo?.importTaskId || null}
       cacheKey={asset.id || asset.previewUrl || asset.modelPreviewUrl || asset.modelUrl || ''}
@@ -427,7 +448,7 @@ function AssetPreview({ asset, large = false, user = null }) {
   const TypeMeta = getTypeMeta(asset.type);
   const TypeIcon = TypeMeta.icon;
   const previewClass = large ? 'aspect-video w-full' : 'aspect-[4/3] w-full';
-  const cardPreviewUrl = resolveMarketplaceMediaUrl(asset.previewUrl) || null;
+  const cardPreviewUrl = getAssetPreviewUrl(asset, { includePublicFallback: asset.type === '3d' }) || null;
 
   if (cardPreviewUrl && asset.type === 'image') {
     if (large) {
@@ -656,7 +677,7 @@ function AssetCard({ asset, onOpen, user = null }) {
 }
 
 function CompactAssetThumb({ asset }) {
-  const previewUrl = resolveMarketplaceMediaUrl(asset?.previewUrl);
+  const previewUrl = getAssetPreviewUrl(asset, { includePublicFallback: asset?.type === '3d' });
 
   if (asset?.type === 'image' && previewUrl) {
     return (
@@ -1360,6 +1381,53 @@ function formatFileSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function isMarketplacePreviewDataUrl(value) {
+  return /^data:image\/(?:png|jpe?g|webp);base64,/i.test(String(value || ''));
+}
+
+async function resolveMarketplace3dPublishPreviewDataUrl({ sourceMode, selectedHistory, glbPreviewUrl, file }) {
+  if (isMarketplacePreviewDataUrl(glbPreviewUrl)) return glbPreviewUrl;
+
+  if (sourceMode === 'upload' && file) {
+    const cacheKey = `marketplace-upload:${file.name}:${file.size}:${file.lastModified}`;
+    const cachedThumb = checkThumbnailCache(cacheKey);
+    if (isMarketplacePreviewDataUrl(cachedThumb)) return cachedThumb;
+    const buffer = await file.arrayBuffer();
+    const thumb = await getCachedThumbnail(
+      buffer,
+      { width: 720, height: 405, resourcePath: file.name },
+      cacheKey,
+    );
+    return isMarketplacePreviewDataUrl(thumb) ? thumb : '';
+  }
+
+  if (sourceMode !== 'history' || !selectedHistory?.model_url) return '';
+  const immediateThumb = selectedHistory.previewUrl || selectedHistory.previewThumbnail || '';
+  if (isMarketplacePreviewDataUrl(immediateThumb)) return immediateThumb;
+
+  const historyItem = selectedHistory.raw || selectedHistory;
+  const cacheKey = getHistoryThumbnailCacheKey(historyItem) || selectedHistory.model_url;
+  const cachedThumb = checkThumbnailCache(cacheKey) || checkThumbnailCache(selectedHistory.model_url);
+  if (isMarketplacePreviewDataUrl(cachedThumb)) return cachedThumb;
+
+  let modelData = null;
+  try {
+    modelData = await fetchModelData(selectedHistory.model_url, getToken, selectedHistory.taskId || null);
+    if (!modelData?.buffer) return '';
+    const thumb = await getCachedThumbnail(
+      modelData.buffer,
+      { width: 720, height: 405, resourcePath: selectedHistory.model_url },
+      cacheKey,
+    );
+    return isMarketplacePreviewDataUrl(thumb) ? thumb : '';
+  } catch (err) {
+    console.warn('[PublishAssetModal] 3D marketplace preview image failed:', err?.message || err);
+    return '';
+  } finally {
+    if (modelData?.blobUrl) URL.revokeObjectURL(modelData.blobUrl);
+  }
+}
+
 function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
   const [sourceMode, setSourceMode] = useState('upload');
   const [assetType, setAssetType] = useState('image');
@@ -1583,6 +1651,9 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
       const activeUpload = sourceMode === 'upload'
         ? (uploadResult || await uploadFile())
         : null;
+      const previewDataUrl = assetType === '3d'
+        ? await resolveMarketplace3dPublishPreviewDataUrl({ sourceMode, selectedHistory, glbPreviewUrl, file })
+        : '';
       const body = {
         sourceMode,
         assetType,
@@ -1590,6 +1661,7 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
         description: description.trim(),
         priceCredits: Number(priceCredits),
         tags,
+        ...(previewDataUrl ? { previewDataUrl } : {}),
         ...(sourceMode === 'upload'
           ? { upload: activeUpload }
           : {
@@ -2227,7 +2299,7 @@ export default function Marketplace() {
         setSelectedAsset(hydratedAsset);
         setAssets((prev) => prev.map((item) => (
           item.id === hydratedAsset.id
-            ? { ...item, metadata: hydratedAsset.metadata || item.metadata }
+            ? mergeMarketplaceAssetForCard(item, hydratedAsset)
             : item
         )));
       } else if (typeof asset !== 'object' || !asset?.title) {

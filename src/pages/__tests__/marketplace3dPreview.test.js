@@ -17,8 +17,19 @@ assert(
 );
 
 assert(
-  marketplaceSource.includes("const cardPreviewUrl = resolveMarketplaceMediaUrl(asset.previewUrl) || null;"),
+  marketplaceSource.includes("const directPreviewUrl = resolveMarketplaceMediaUrl(asset?.previewUrl);"),
   "Marketplace asset previews should render backend-relative preview images through API_BASE",
+);
+
+assert(
+  marketplaceSource.includes("function getAssetPreviewUrl") &&
+    marketplaceSource.includes("includePublicFallback && asset?.type === '3d' && asset?.id"),
+  "Marketplace 3D cards should use the public marketplace preview endpoint when list data is missing a previewUrl",
+);
+
+assert(
+  marketplaceSource.includes("const cardPreviewUrl = getAssetPreviewUrl(asset, { includePublicFallback: asset.type === '3d' }) || null;"),
+  "Marketplace asset previews should share the same normalized preview URL helper for card and modal imagery",
 );
 
 assert(
@@ -40,7 +51,7 @@ assert(
 );
 
 assert(
-  marketplaceSource.match(/function MarketplaceModelPreview[\s\S]*?previewUrl=\{resolveMarketplaceMediaUrl\(asset\.previewUrl\) \|\| null\}/),
+  marketplaceSource.match(/function MarketplaceModelPreview[\s\S]*?previewUrl=\{getAssetPreviewUrl\(asset, \{ includePublicFallback: true \}\)\}/),
   "Marketplace 3D detail previews should still fall back to the normalized stored preview image for public viewers",
 );
 
@@ -99,6 +110,18 @@ assert(
 assert(
   marketplaceSource.includes("<AssetCard key={asset.id} asset={hydrateOwned(asset)} onOpen={openDetail} user={user} />"),
   "Marketplace asset cards should receive the current user context so 3D preview fallbacks stay consistent",
+);
+
+assert(
+  marketplaceSource.includes("function mergeMarketplaceAssetForCard") &&
+    marketplaceSource.includes("previewUrl: hydratedAsset.previewUrl || item.previewUrl || null,"),
+  "Marketplace detail loads should copy newly resolved preview images back onto the outside card",
+);
+
+assert(
+  marketplaceSource.includes("async function resolveMarketplace3dPublishPreviewDataUrl") &&
+    marketplaceSource.includes("previewDataUrl"),
+  "Marketplace 3D publishing should send a generated preview image so cards have a stable stored thumbnail",
 );
 
 assert(
