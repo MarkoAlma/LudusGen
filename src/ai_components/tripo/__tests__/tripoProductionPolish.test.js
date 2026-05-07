@@ -27,8 +27,11 @@ assert(
 );
 
 assert(
-  source.includes("tp-asset-name-label") && source.includes("tp-generation-card .tp-gen-btn.go"),
-  "Generation controls should include the production-polished asset name and CTA styling hooks",
+  source.includes("tp-asset-name-label") &&
+    source.includes("tp-generation-footer-shell") &&
+    source.includes("tp-generation-footer-meta") &&
+    source.includes("tp-generation-card .tp-gen-btn.go"),
+  "Generation controls should expose the Trellis-inspired footer CTA styling hooks",
 );
 
 console.log("tripo production polish assertions passed");

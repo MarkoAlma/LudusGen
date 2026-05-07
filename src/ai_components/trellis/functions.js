@@ -58,14 +58,14 @@ const fmtDate = (d) => {
   });
 };
 
-// ── randomSeed alapból FALSE ──────────────────────────────────────────────────
+// randomSeed defaults to TRUE so repeated prompts do not reuse seed 0.
 const defaultParams = () => ({
   slat_cfg_scale: 3.0,
   ss_cfg_scale: 7.5,
   slat_sampling_steps: 25,
   ss_sampling_steps: 25,
   seed: 0,
-  randomSeed: false,
+  randomSeed: true,
 });
 
 // ── Gyors presetek ────────────────────────────────────────────────────────────

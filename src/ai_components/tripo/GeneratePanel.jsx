@@ -12,6 +12,7 @@ import { MULTIVIEW_UPLOAD_ORDER } from "./multiviewUtils";
 import { GalleryPickerModal } from "../../components/image_studio/ImageControls";
 import TripoImageSourceChoiceModal from "./TripoImageSourceChoiceModal";
 import { galleryItemsToFiles } from "./tripoGalleryFileUtils";
+import { getTripoModelCaps } from "./tripoGenerationRequest";
 
 /* ─── Tab definitions ─────────────────────────────────────────────────── */
 export const GEN_TABS = [
@@ -47,8 +48,8 @@ export const UNIVERSAL_CAPS = {
   modelSeed: true, imageSeed: true, textureSeed: true,
 };
 
-export function getModelCaps() {
-  return UNIVERSAL_CAPS;
+export function getModelCaps(modelVersion = "") {
+  return getTripoModelCaps(modelVersion);
 }
 
 /* ─── API face_limit constraints ─────────────────────────────────────── */
@@ -631,7 +632,7 @@ const GeneratePanel = memo(({
    * This makes the frontend dynamically adapt to backend-defined capabilities
    * without any hardcoded model-specific logic here.
    * ────────────────────────────────────────────────────────────────────── */
-  const caps = UNIVERSAL_CAPS;
+  const caps = getModelCaps(modelVer);
 
   /* ─── Auto-reset incompatible settings when model changes ─────────── */
   useEffect(() => {

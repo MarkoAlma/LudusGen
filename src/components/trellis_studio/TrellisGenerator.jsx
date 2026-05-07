@@ -7,6 +7,11 @@ import TrellisWorkspace from './TrellisWorkspace';
 import StudioLayout from '../shared/StudioLayout';
 import { useStudioPanels } from '../../context/StudioPanelContext';
 import { API_BASE } from '../../api/client';
+import {
+  TRELLIS_PROMPT_MAX_LENGTH,
+  getTrellisPromptLength,
+  getTrellisPromptValidationMessage,
+} from '../../ai_components/trellis/trellisContract';
 
 const Shared3DHistory = lazy(() => import('../shared/Shared3DHistory'));
 const TRELLIS_AVAILABILITY_ENDPOINT = '/api/trellis/availability';
@@ -34,6 +39,7 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
     prompt, setPrompt,
     genStatus, setGenStatus,
     modelUrl, setModelUrl,
+    trellisProgress,
     errorMsg, setErrorMsg,
     params, setParams,
     selectedStyle, setSelectedStyle,
@@ -54,7 +60,6 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
   const [leftSecondaryOpen, setLeftSecondaryOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const [offsets, setOffsets] = useState({ left: 320, right: 280 });
   const [historyItems, setHistoryItems] = useState([]);
   const [trellisAvailability, setTrellisAvailability] = useState({
     loading: true,
@@ -65,6 +70,14 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
   const selectedHistoryBlobRef = useRef(null);
 
   const defaultHistoryTab = useMemo(() => tripoTaskIdParam ? 'tripo' : 'trellis', [tripoTaskIdParam]);
+  const promptValidationMessage = useMemo(
+    () => getTrellisPromptValidationMessage(prompt, selectedStyle),
+    [prompt, selectedStyle],
+  );
+  const promptLength = useMemo(
+    () => getTrellisPromptLength(prompt, selectedStyle),
+    [prompt, selectedStyle],
+  );
 
   const revokeSelectedHistoryBlob = useCallback(() => {
     if (!selectedHistoryBlobRef.current) return;
@@ -175,6 +188,11 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
   }, [refreshTrellisAvailability]);
 
   const handleGenerateWrap = async () => {
+    if (promptValidationMessage) {
+      setErrorMsg(promptValidationMessage);
+      setGenStatus('failed');
+      return;
+    }
     if (!trellisAvailability.available) {
       setErrorMsg(trellisAvailability.message || TRELLIS_UNAVAILABLE_MESSAGE);
       return;
@@ -224,7 +242,6 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
       leftSecondaryWidth={392}
       leftSecondaryClosedWidth={0}
       rightWidth={280}
-      onOffsetChange={setOffsets}
       leftSidebar={globalSidebar}
       leftSecondarySidebar={
         <div className="h-full overflow-hidden bg-[#060410]/60 backdrop-blur-3xl border-r border-white/5">
@@ -238,7 +255,9 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
               setParams={setParams}
               onGenerate={handleGenerateWrap}
               isRunning={genStatus === 'pending'}
-              disabledReason={trellisAvailability.available ? '' : trellisAvailability.message}
+              disabledReason={promptValidationMessage || (trellisAvailability.available ? '' : trellisAvailability.message)}
+              promptLength={promptLength}
+              promptMaxLength={TRELLIS_PROMPT_MAX_LENGTH}
               enhancing={enhancing}
               enhanceError={enhanceError}
               onEnhance={handleEnhance}
@@ -279,12 +298,11 @@ export default function TrellisGenerator({ getIdToken, userId, isGlobalOpen, tog
         ref={workspaceRef}
         modelUrl={modelUrl}
         genStatus={genStatus}
+        generationProgress={trellisProgress}
         errorMsg={errorMsg}
         activeItem={activeItem}
         onDownload={handleDownload}
         onCameraReset={handleCameraReset}
-        leftOffset={offsets.left}
-        rightOffset={offsets.right}
         leftWidth={320}
         rightWidth={280}
       />

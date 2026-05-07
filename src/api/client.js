@@ -144,11 +144,15 @@ export const ENDPOINTS = {
  * Upload a file (GLB/FBX/OBJ/STL) to Tripo assets.
  * @param {File} file
  * @param {(() => Promise<string>) | string} getIdTokenOrToken
+ * @param {{ displayName?: string, sourceKind?: string, sourceTaskId?: string }} [options]
  * @returns {Promise<{ success: boolean, filename?: string, message?: string }>}
  */
-export async function uploadAsset(file, getIdTokenOrToken) {
+export async function uploadAsset(file, getIdTokenOrToken, options = {}) {
   const form = new FormData();
   form.append('file', file);
+  if (options.displayName) form.append('displayName', options.displayName);
+  if (options.sourceKind) form.append('sourceKind', options.sourceKind);
+  if (options.sourceTaskId) form.append('sourceTaskId', options.sourceTaskId);
   const url = `${API_BASE}${ENDPOINTS.TRIPO_ASSETS_UPLOAD}`;
   const token = typeof getIdTokenOrToken === 'function'
     ? (await getIdTokenOrToken())

@@ -72,7 +72,7 @@ import {
 } from "./useGenerationPersist";
 
 import { useActiveTasksPoller } from "./useActiveTasksPoller";
-import { fetchModelData } from "../trellis/utils";
+import { fetchGlbAsBlob, fetchModelData } from "../trellis/utils";
 import {
   checkResolvedHistoryThumbnail,
   getHistoryThumbnailCacheKey,
@@ -94,10 +94,17 @@ import {
   uploadAsset as uploadTripoAsset,
 } from "../../api/client";
 import { resolveTripoModelUrl, resolveTripoUrlNode } from "./utils/modelUrl";
+import {
+  canAttemptStoredMarketplaceModelLoad,
+  getTripoImportBridgeSourceKind,
+  isMarketplaceHistoryModelSource,
+  resolveLocalModelDownloadUrl,
+} from "./utils/storedModelSource";
 import { estimateTripoPanelGenerationCost } from "./tripoGenerationCost";
 import {
   buildGenerateImageSubmission,
   buildImageToModelSubmission,
+  buildTripoSeedParams,
 } from "./tripoGenerationRequest";
 import {
   getTripoGenerateImageInputPolicy,
@@ -574,7 +581,7 @@ const CSS = `
   }
   .tp-sub-tab:not(.on):hover { color:rgba(255,255,255,0.92); background:rgba(255,255,255,0.035); }
   .tp-sub-tab:disabled { opacity:0.42; cursor:not-allowed; }
-  .tp-workflow-page { --tp-mode-a:#2f8cff; --tp-mode-b:#8bdcff; display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .tp-workflow-page { --tp-mode-a:#8a2be2; --tp-mode-b:#00e5ff; display:flex; flex-direction:column; gap:12px; min-width:0; }
   .tp-workflow-page > div { margin-bottom:0 !important; }
   .tp-workflow-page > div:empty { display:none !important; }
   .tp-workflow-page [style*="#2d2d48"],
@@ -606,8 +613,8 @@ const CSS = `
   .tp-workflow-page [style*="#00e5ff"],
   .tp-workflow-page [style*="#a855f7"],
   .tp-workflow-page [style*="#ec4899"] {
-    color:#8bdcff !important;
-    border-color:rgba(47,140,255,0.28) !important;
+    color:#a78bfa !important;
+    border-color:rgba(138,43,226,0.28) !important;
     box-shadow:0 10px 26px rgba(0,0,0,0.13) !important;
   }
   .tp-workflow-page div[style*="108,99,255"],
@@ -625,19 +632,19 @@ const CSS = `
   .tp-workflow-page button[style*="#8b5cf6"],
   .tp-workflow-page div[style*="#6c63ff"],
   .tp-workflow-page button[style*="#6c63ff"] {
-    background:linear-gradient(135deg,rgba(255,255,255,0.072),rgba(47,140,255,0.085)) !important;
+    background:linear-gradient(135deg,rgba(255,255,255,0.072),rgba(138,43,226,0.085)) !important;
   }
   .tp-workflow-page [class*="text-cyan"],
   .tp-workflow-page [class*="text-primary"] {
-    color:#8bdcff !important;
+    color:#a78bfa !important;
   }
   .tp-workflow-page [class*="bg-cyan"],
   .tp-workflow-page [class*="bg-primary"] {
-    background-color:rgba(47,140,255,0.10) !important;
+    background-color:rgba(138,43,226,0.10) !important;
   }
   .tp-workflow-page [class*="border-cyan"],
   .tp-workflow-page [class*="border-primary"] {
-    border-color:rgba(47,140,255,0.24) !important;
+    border-color:rgba(138,43,226,0.24) !important;
   }
   .tp-workflow-page > div[style*="239,68,68"],
   .tp-workflow-page div[style*="239,68,68"] {
@@ -651,8 +658,8 @@ const CSS = `
   }
   .tp-workflow-page > div[style*="34,197,94"],
   .tp-workflow-page div[style*="34,197,94"] {
-    background:rgba(47,140,255,0.08) !important;
-    border-color:rgba(47,140,255,0.24) !important;
+    background:rgba(138,43,226,0.08) !important;
+    border-color:rgba(138,43,226,0.24) !important;
   }
   .tp-workflow-page label,
   .tp-workflow-page > div > span:first-child {
@@ -683,7 +690,7 @@ const CSS = `
   .tp-input:focus,
   .tp-ta:focus {
     border-color:color-mix(in srgb, var(--tp-mode-a) 54%, rgba(255,255,255,0.10)) !important;
-    box-shadow:0 0 0 3px rgba(47,140,255,0.12),0 0 20px rgba(47,140,255,0.10) !important;
+    box-shadow:0 0 0 3px rgba(138,43,226,0.12),0 0 20px rgba(138,43,226,0.10) !important;
   }
   .tp-workflow-page button:not(.tp-sub-tab):not(.tp-inp-tab-clean):not(.tp-source-mode-btn):not(.tp-source-mode-btn-clean):not(.tp-qual-btn):not(.tp-topo-btn):not(.tp-style-chip) {
     border-radius:9px !important;
@@ -692,11 +699,11 @@ const CSS = `
     transition:background 0.18s, border-color 0.18s, color 0.18s, opacity 0.18s, box-shadow 0.18s !important;
   }
   .tp-workflow-page button:not(.tp-sub-tab):not(.tp-inp-tab-clean):not(.tp-source-mode-btn):not(.tp-source-mode-btn-clean):not(.tp-qual-btn):not(.tp-topo-btn):not(.tp-style-chip):hover {
-    border-color:rgba(47,140,255,0.28) !important;
-    box-shadow:0 10px 26px rgba(0,0,0,0.17),0 0 22px rgba(47,140,255,0.12) !important;
+    border-color:rgba(138,43,226,0.28) !important;
+    box-shadow:0 10px 26px rgba(0,0,0,0.17),0 0 22px rgba(138,43,226,0.12) !important;
   }
   .tp-inp-tab { min-height:38px; flex:1;padding:8px 8px !important;border:1px solid transparent !important;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:0 !important;transition:background 0.18s, color 0.18s,border-color 0.18s,box-shadow 0.18s;font-family:inherit;background:transparent !important;color:rgba(148,163,184,0.72) !important; }
-  .tp-inp-tab.active { background:linear-gradient(135deg,rgba(255,255,255,0.085),rgba(47,140,255,0.10)) !important;color:#f8fafc !important;border-color:rgba(47,140,255,0.30) !important;box-shadow:0 10px 22px rgba(0,0,0,0.16),0 0 20px rgba(47,140,255,0.12) !important; }
+  .tp-inp-tab.active { background:linear-gradient(135deg,rgba(255,255,255,0.085),rgba(138,43,226,0.10)) !important;color:#f8fafc !important;border-color:rgba(138,43,226,0.30) !important;box-shadow:0 10px 22px rgba(0,0,0,0.16),0 0 20px rgba(138,43,226,0.12) !important; }
   .tp-model-card,
   .anim-card,
   .tex-input-box {
@@ -985,6 +992,39 @@ const CSS = `
     background:linear-gradient(145deg,rgba(139,220,255,0.18),rgba(47,140,255,0.11),rgba(255,255,255,0.045)) !important;
     color:#f8fafc !important;
     outline:none !important;
+    box-shadow:none !important;
+  }
+  .tp-topo-segment {
+    width:100%;
+  }
+  .tp-topo-segment-track {
+    display:flex;
+    align-items:center;
+    gap:2px;
+    width:100%;
+    padding:4px;
+    border-radius:999px;
+    border:1px solid rgba(255,255,255,0.09);
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.012)),
+      rgba(10,10,18,0.92);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.035),
+      0 10px 24px rgba(0,0,0,0.18);
+    overflow:hidden;
+  }
+  .tp-topo-segment-btn {
+    min-height:56px !important;
+    border-radius:999px !important;
+  }
+  .tp-topo-segment-track .tp-topo-segment-btn.sel {
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.12),
+      0 8px 22px rgba(0,0,0,0.16) !important;
+  }
+  .tp-topo-segment-track .tp-topo-segment-btn:not(.sel) {
+    background:transparent !important;
+    border-color:transparent !important;
     box-shadow:none !important;
   }
   .sec-row {
@@ -1627,7 +1667,7 @@ const CSS = `
     box-shadow:none !important;
   }
   .tp-generation-dock {
-    padding:16px 18px 18px !important;
+    padding:12px 16px 14px !important;
     border-top:1px solid rgba(255,255,255,0.05) !important;
     background:rgba(255,255,255,0.02) !important;
     box-shadow:0 -20px 40px rgba(0,0,0,0.30) !important;
@@ -1635,7 +1675,7 @@ const CSS = `
   }
   .tp-generation-card {
     position:relative !important;
-    gap:14px !important;
+    gap:10px !important;
     padding:0 !important;
     border:0 !important;
     border-radius:0 !important;
@@ -1672,14 +1712,14 @@ const CSS = `
     text-shadow:none !important;
   }
   .tp-generation-card .tp-asset-name-input {
-    height:50px !important;
+    height:40px !important;
     border:1px solid rgba(255,255,255,0.07) !important;
-    border-radius:16px !important;
+    border-radius:14px !important;
     background:rgba(12,12,16,0.46) !important;
     box-shadow:inset 0 1px 0 rgba(255,255,255,0.035) !important;
-    padding:0 16px !important;
+    padding:0 14px !important;
     color:#f8fafc !important;
-    font-size:14px !important;
+    font-size:12px !important;
     font-weight:850 !important;
     letter-spacing:0 !important;
   }
@@ -1691,49 +1731,66 @@ const CSS = `
     background:rgba(18,18,24,0.58) !important;
     box-shadow:0 0 0 3px color-mix(in srgb, var(--tp-mode-a) 12%, transparent), inset 0 1px 0 rgba(255,255,255,0.05) !important;
   }
+  .tp-generation-card .tp-generation-footer-shell {
+    position:relative !important;
+    display:flex !important;
+    flex-direction:column !important;
+    gap:10px !important;
+  }
+  .tp-generation-card .tp-generation-footer-meta {
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    color:rgba(255,255,255,0.12) !important;
+    font-size:6px !important;
+    font-weight:950 !important;
+    font-style:italic !important;
+    letter-spacing:0.78em !important;
+    text-transform:uppercase !important;
+    user-select:none !important;
+  }
   .tp-generation-card .tp-gen-btn {
     position:relative !important;
-    min-height:58px !important;
-    border:1px solid rgba(255,255,255,0.08) !important;
-    border-radius:19px !important;
+    isolation:isolate !important;
+    min-height:54px !important;
+    border:1px solid rgba(255,255,255,0.05) !important;
+    border-radius:22px !important;
     overflow:hidden !important;
-    background:#27272a !important;
-    box-shadow:none !important;
-    color:rgba(212,212,216,0.64) !important;
+    background:rgba(255,255,255,0.01) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.03) !important;
+    color:rgba(161,161,170,0.56) !important;
     transition:transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease, opacity 0.18s ease !important;
   }
   .tp-generation-card .tp-gen-btn::before {
     content:'' !important;
     position:absolute !important;
     inset:0 !important;
-    background:linear-gradient(135deg, rgba(255,255,255,0.22), transparent 54%) !important;
+    background:linear-gradient(135deg, rgba(255,255,255,0.18), transparent 58%) !important;
     opacity:0 !important;
     transition:opacity 0.2s ease !important;
     pointer-events:none !important;
   }
   .tp-generation-card .tp-gen-btn.go {
-    background:
-      linear-gradient(180deg, rgba(255,255,255,0.105), rgba(255,255,255,0.035)),
-      color-mix(in srgb, var(--tp-mode-a) 22%, rgba(22,22,28,0.94)) !important;
+    background:rgba(255,255,255,0.01) !important;
     color:#f8fafc !important;
     animation:none !important;
-    border-color:color-mix(in srgb, var(--tp-mode-a) 30%, rgba(255,255,255,0.12)) !important;
-    box-shadow:0 10px 26px color-mix(in srgb, var(--tp-mode-a) 18%, transparent), inset 0 1px 0 rgba(255,255,255,0.12) !important;
+    border-color:rgba(255,255,255,0.06) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.05) !important;
   }
   .tp-generation-card .tp-gen-btn.go:hover:not(:disabled) {
-    transform:translateY(-1px) scale(1.02) !important;
+    transform:translateY(-1px) scale(1.01) !important;
     filter:saturate(1.04) brightness(1.03) !important;
     color:#ffffff !important;
-    border-color:color-mix(in srgb, var(--tp-mode-a) 42%, rgba(255,255,255,0.18)) !important;
-    box-shadow:0 14px 30px color-mix(in srgb, var(--tp-mode-a) 24%, transparent), inset 0 1px 0 rgba(255,255,255,0.16) !important;
+    border-color:rgba(255,255,255,0.08) !important;
+    box-shadow:0 12px 26px color-mix(in srgb, var(--tp-mode-a) 20%, transparent), inset 0 1px 0 rgba(255,255,255,0.08) !important;
   }
   .tp-generation-card .tp-gen-btn.go:hover:not(:disabled)::before {
     opacity:1 !important;
   }
   .tp-generation-card .tp-gen-btn.no {
-    background:#27272a !important;
-    border-color:rgba(255,255,255,0.065) !important;
-    color:rgba(161,161,170,0.62) !important;
+    background:rgba(255,255,255,0.01) !important;
+    border-color:rgba(255,255,255,0.05) !important;
+    color:rgba(63,63,70,0.96) !important;
     box-shadow:inset 0 1px 0 rgba(255,255,255,0.035) !important;
     cursor:not-allowed !important;
     opacity:1 !important;
@@ -1742,6 +1799,71 @@ const CSS = `
   .tp-generation-card .tp-gen-btn:disabled {
     transform:none !important;
     opacity:1 !important;
+  }
+  .tp-generation-card .tp-generation-footer-glow {
+    position:absolute !important;
+    inset:0 !important;
+    background:linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--tp-mode-a) 24%, transparent) 52%, transparent 100%) !important;
+    opacity:0.55 !important;
+    pointer-events:none !important;
+  }
+  .tp-generation-card .tp-generation-footer-ring {
+    position:absolute !important;
+    inset:0 !important;
+    padding:1px !important;
+    border-radius:inherit !important;
+    overflow:hidden !important;
+    pointer-events:none !important;
+  }
+  .tp-generation-card .tp-generation-footer-ring-spin {
+    position:absolute !important;
+    inset:-100% !important;
+    background:conic-gradient(from 0deg, transparent 0%, transparent 40%, rgba(167,139,250,0.72) 50%, transparent 60%, transparent 100%) !important;
+    opacity:0.28 !important;
+  }
+  .tp-generation-card .tp-generation-footer-ring-core {
+    position:absolute !important;
+    inset:1px !important;
+    border-radius:inherit !important;
+    background:rgba(10,10,16,0.94) !important;
+  }
+  .tp-generation-card .tp-generation-footer-copy {
+    min-height:54px !important;
+    padding:0 18px !important;
+  }
+  .tp-generation-card .tp-generation-footer-status {
+    display:inline-flex !important;
+    align-items:center !important;
+    gap:10px !important;
+  }
+  .tp-generation-card .tp-generation-footer-cost {
+    display:inline-flex !important;
+    align-items:center !important;
+    gap:6px !important;
+    margin-left:10px !important;
+    padding-left:12px !important;
+    border-left:1px solid rgba(255,255,255,0.18) !important;
+    color:#f8fafc !important;
+  }
+  .tp-generation-card .tp-generation-footer-icon {
+    position:relative !important;
+    display:inline-flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+  }
+  .tp-generation-card .tp-generation-footer-icon-pulse {
+    position:absolute !important;
+    inset:-8px !important;
+    border-radius:999px !important;
+    background:color-mix(in srgb, var(--tp-mode-a) 42%, transparent) !important;
+    filter:blur(12px) !important;
+    pointer-events:none !important;
+  }
+  .tp-generation-card .tp-generation-footer-gloss {
+    position:absolute !important;
+    inset:0 !important;
+    background:linear-gradient(180deg, rgba(255,255,255,0.025), transparent) !important;
+    pointer-events:none !important;
   }
   .tp-generation-card .tp-export-btn {
     width:100% !important;
@@ -2770,6 +2892,7 @@ export default function TripoPanel({
   });
   const [modelUrl, setModelUrl] = useState(null);
   const [statusMsg, setStatusMsg] = useState("");
+  const [trellisTransferActive, setTrellisTransferActive] = useState(false);
 
   const refreshTripoAvailability = useCallback(async () => {
     if (!getIdToken) {
@@ -2859,6 +2982,7 @@ export default function TripoPanel({
   const [viewerHistId, setViewerHistId] = useState(null);
   const [selectedPreviewThumb, setSelectedPreviewThumb] = useState(null);
   const [manualSelectedItem, setManualSelectedItem] = useState(null);
+  const importedTrellisTaskCacheRef = useRef(new Map());
   const errorNoticeTimersRef = useRef(new Map());
   const nextErrorNoticeIdRef = useRef(1);
   useEffect(() => {
@@ -3090,7 +3214,7 @@ export default function TripoPanel({
   const activeTaskIdRef = useRef(activeTaskId);
   activeTaskIdRef.current = activeTaskId;
   const historyRef = useRef(history);
-  historyRef.current = history;
+  historyRef.current = [...optimisticItems, ...history];
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   // Only explicit URL deep-links should raise the full-screen loader on mount.
   const [loadingId, setLoadingId] = useState(() =>
@@ -3433,11 +3557,13 @@ export default function TripoPanel({
   const currentRequestId = useRef(null);
   const userStoppedRef = useRef(false);
   // Holds a taskId from ?tripoTaskId= URL param until history loads and we can auto-select it
+  const pendingUrlHistoryId = useRef(searchParams.get("tripoHistoryId") || null);
   const pendingUrlTaskId = useRef(searchParams.get("tripoTaskId") || null);
   // Tracks the last taskId we wrote to the URL ourselves — prevents the URL-watcher
   // effect from re-selecting the old item during the render cycle between saveHist
   // updating activeTaskId and an explicit selection updating the URL param.
   const programmaticUrlRef = useRef(null);
+  const lastAppliedUrlSelectionRef = useRef(null);
 
   // ── Weekly history cleanup ───────────────────────────────────────────────
   // Runs once per session (not per component mount) to prune expired items.
@@ -4206,9 +4332,295 @@ export default function TripoPanel({
     [getIdToken],
   );
 
+  const fetchStoredModelDownload = useCallback(
+    async (downloadUrl) => {
+      const t = await getIdToken();
+      const res = await fetch(downloadUrl, {
+        headers: t ? { Authorization: "Bearer " + t } : {},
+        signal: AbortSignal.timeout(45_000),
+      });
+      if (!res.ok) {
+        const err = new Error("Stored model load HTTP " + res.status);
+        err.status = res.status;
+        try {
+          const text = await res.text();
+          if (text) {
+            const parsed = JSON.parse(text);
+            err.serverMessage = parsed?.message || parsed?.error || text;
+          }
+        } catch {
+          /* response body is optional context only */
+        }
+        throw err;
+      }
+      const blob = await res.blob();
+      if (!blob || blob.size === 0) throw new Error("Empty stored model response");
+      return URL.createObjectURL(blob);
+    },
+    [getIdToken],
+  );
+
+  const loadHistoryModelBlob = useCallback(
+    async (item) => {
+      if (!item?.model_url) return null;
+      const localModelUrl = resolveLocalModelDownloadUrl(item.model_url, BASE_URL);
+      if (localModelUrl) {
+        if (!canAttemptStoredMarketplaceModelLoad(item, BASE_URL)) {
+          const err = new Error("Marketplace model access requires owner or purchase");
+          err.status = 403;
+          err.code = "MARKETPLACE_MODEL_ACCESS_REQUIRED";
+          throw err;
+        }
+        return fetchStoredModelDownload(localModelUrl);
+      }
+      if (item?.source === "trellis") {
+        return fetchGlbAsBlob(item.model_url, getIdToken, item.taskId);
+      }
+      return fetchProxy(item.model_url, item.taskId);
+    },
+    [fetchProxy, fetchStoredModelDownload, getIdToken],
+  );
+
   const revokeBlobUrl = useCallback((url) => {
     if (url && url.startsWith("blob:")) URL.revokeObjectURL(url);
   }, []);
+
+  const waitForTripoImportTask = useCallback(
+    async (taskId) => {
+      if (!taskId) throw new Error("Tripo import task id missing.");
+
+      for (let attempt = 0; attempt < POLL_MAX; attempt += 1) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, POLL_MS));
+
+        const headers = await authH();
+        const response = await fetch(
+          `${BASE_URL}/api/tripo/task/${encodeURIComponent(taskId)}`,
+          { headers },
+        );
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) {
+          throw new Error(
+            formatApiError(
+              data,
+              `Tripo import check failed (${response.status})`,
+            ),
+          );
+        }
+
+        const status = String(data.status || "").toLowerCase();
+        const nextProgress = Math.min(Number(data.progress) || 0, 95);
+        setProgress(nextProgress);
+        setStatusMsg("Importing Trellis model into Tripo...");
+
+        if (status === "success") return data;
+        if (status === "failed" || status === "cancelled") {
+          throw new Error(data.errorMessage || "Tripo import failed.");
+        }
+      }
+
+      throw new Error("Tripo import timed out.");
+    },
+    [authH],
+  );
+
+  const ensureTripoImportForHistoryItem = useCallback(
+    async (item) => {
+      const bridgeSourceKind = getTripoImportBridgeSourceKind(item, BASE_URL);
+      if (!bridgeSourceKind) return null;
+      if (!item?.model_url) {
+        throw new Error(
+          "This stored model has no downloadable model URL to import into Tripo.",
+        );
+      }
+      const sourceLabel =
+        bridgeSourceKind === "trellis_bridge" ? "Trellis" : "stored";
+      const sourceDisplayName = String(
+        item.displayName ||
+        item.name ||
+        item.prompt ||
+        item.taskId ||
+        item.id ||
+        `${sourceLabel}-model`,
+      )
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, "-")
+        .replace(/\s+/g, " ")
+        .slice(0, 80) || "Trellis model";
+      const sourceTaskIdForImport = item.taskId || item.task_id || item.id || "";
+      const addOptimisticImportedHistoryItem = (importResult, upload) => {
+        const importedModelUrl =
+          resolveTripoModelUrl(importResult, { type: "import_model" }) ||
+          importResult?.modelUrl ||
+          importResult?.model_url ||
+          null;
+        if (!importedModelUrl || !upload?.taskId) return;
+
+        const previewImageUrl =
+          getModelPreviewImageUrl(importResult) ||
+          getModelPreviewImageUrl(item) ||
+          item?.previewThumbnail ||
+          item?.thumbnail ||
+          item?.thumbnail_url ||
+          null;
+        const previewImageUrls = previewImageUrl ? [previewImageUrl] : [];
+        const importedHistoryItem = {
+          id: upload.historyId || `tripo_${upload.taskId}`,
+          taskId: upload.taskId,
+          model_url: importedModelUrl,
+          status: "succeeded",
+          source: "tripo",
+          mode: "upload",
+          prompt: sourceDisplayName,
+          name: sourceDisplayName,
+          ...(previewImageUrl && { previewImageUrl, previewImageUrls }),
+          params: {
+            mode: "upload",
+            type: "import_model",
+            source_kind: bridgeSourceKind,
+            tripoImportTaskId: upload.taskId,
+            tripo_import_task_id: upload.taskId,
+            ...(sourceTaskIdForImport && {
+              sourceTaskId: sourceTaskIdForImport,
+              source_task_id: sourceTaskIdForImport,
+            }),
+            ...(previewImageUrl && {
+              preview_image_url: previewImageUrl,
+              preview_image_urls: previewImageUrls,
+            }),
+          },
+          createdAt: { toDate: () => new Date() },
+        };
+        setOptimisticItems((prev) => [
+          importedHistoryItem,
+          ...prev.filter((entry) => entry.id !== importedHistoryItem.id),
+        ]);
+      };
+
+      const cacheKey = [
+        bridgeSourceKind,
+        item.id,
+        item.taskId,
+        item.task_id,
+        item.model_url,
+      ].filter(Boolean).join("|");
+      const storedTaskId =
+        item?.params?.tripoImportTaskId ||
+        item?.params?.tripo_import_task_id ||
+        item?.tripoImportTaskId ||
+        item?.tripo_import_task_id ||
+        (bridgeSourceKind !== "trellis_bridge"
+          ? item?.taskId || item?.task_id || null
+          : null) ||
+        null;
+      const cachedTaskId =
+        importedTrellisTaskCacheRef.current.get(cacheKey) || storedTaskId;
+
+      setTrellisTransferActive(true);
+      setProgress(0);
+      let blobUrl = null;
+      let shouldRevokeBlobUrl = false;
+      let uploadTaskId = null;
+      try {
+        if (cachedTaskId) {
+          setStatusMsg(`Checking imported ${sourceLabel} model in Tripo...`);
+          try {
+            const check = await waitForTripoImportTask(cachedTaskId);
+            if (!check?.archivedHistoryFallback) {
+              addOptimisticImportedHistoryItem(check, {
+                taskId: cachedTaskId,
+                historyId:
+                  item?.params?.tripoImportHistoryId ||
+                  item?.params?.tripo_import_history_id ||
+                  null,
+              });
+              return cachedTaskId;
+            }
+            console.warn(
+              "[ensureTripoImportForHistoryItem] cached import task only exists as archivedHistoryFallback; checking failed; re-uploading from stored model",
+            );
+          } catch (checkErr) {
+            console.warn(
+              "[ensureTripoImportForHistoryItem] cached import checking failed; re-uploading from stored model:",
+              checkErr?.message ?? checkErr,
+            );
+          }
+          importedTrellisTaskCacheRef.current.delete(cacheKey);
+        }
+
+        setStatusMsg(`Preparing ${sourceLabel} model for Tripo...`);
+        blobUrl = await loadHistoryModelBlob(item);
+        if (!blobUrl) {
+          throw new Error(
+            `Unable to download the ${sourceLabel} model for Tripo import.`,
+          );
+        }
+
+        shouldRevokeBlobUrl = blobUrl.startsWith("blob:") && blobUrl !== modelUrl;
+        const blobResponse = await fetch(blobUrl);
+        if (!blobResponse.ok) {
+          throw new Error(`${sourceLabel} model fetch failed (${blobResponse.status}).`);
+        }
+        const blob = await blobResponse.blob();
+        if (!blob?.size) throw new Error(`${sourceLabel} model download was empty.`);
+        if (blob.size > TRIPO_MODEL_IMPORT_MAX_BYTES) {
+          throw new Error("Model file is too large. Maximum size is 150MB.");
+        }
+
+        const fileBaseName =
+          sourceDisplayName
+            .replace(/\.[a-z0-9]+$/i, "")
+            .replace(/\s+/g, "_") || "trellis_model";
+        const filename = `${fileBaseName}.glb`;
+        const file = new File([blob], filename, { type: "model/gltf-binary" });
+
+        setStatusMsg(`Uploading ${sourceLabel} model to Tripo...`);
+        const upload = await uploadTripoAsset(file, getIdToken, {
+          displayName: sourceDisplayName,
+          sourceKind: bridgeSourceKind,
+          sourceTaskId: sourceTaskIdForImport,
+        });
+        if (!upload?.success || !upload.taskId) {
+          throw new Error(formatApiError(upload, "Tripo asset upload failed"));
+        }
+
+        uploadTaskId = upload.taskId;
+        importedTrellisTaskCacheRef.current.set(cacheKey, uploadTaskId);
+        setRefreshTrigger((value) => value + 1);
+        const importResult = await waitForTripoImportTask(upload.taskId);
+        addOptimisticImportedHistoryItem(importResult, upload);
+        return uploadTaskId;
+      } catch (err) {
+        if (uploadTaskId) importedTrellisTaskCacheRef.current.delete(cacheKey);
+        throw err;
+      } finally {
+        if (shouldRevokeBlobUrl) revokeBlobUrl(blobUrl);
+        setTrellisTransferActive(false);
+      }
+    },
+    [
+      getIdToken,
+      loadHistoryModelBlob,
+      modelUrl,
+      revokeBlobUrl,
+      waitForTripoImportTask,
+    ],
+  );
+
+  const findActionSourceItemByTaskKey = useCallback(
+    (taskKey) => {
+      if (!taskKey) return null;
+      const probe = { id: taskKey, taskId: taskKey };
+      return (
+        findHistoryItemByTaskKey(taskKey) ||
+        (historyItemsReferToSameTask(activeH, probe) ? activeH : null) ||
+        (historyItemsReferToSameTask(manualSelectedItem, probe)
+          ? manualSelectedItem
+          : null) ||
+        (historyItemsReferToSameTask(viewerH, probe) ? viewerH : null)
+      );
+    },
+    [activeH, findHistoryItemByTaskKey, manualSelectedItem, viewerH],
+  );
 
   const purgeExpiredHistoryItem = useCallback(
     async (item) => {
@@ -4750,6 +5162,7 @@ export default function TripoPanel({
     async (item, { showLoading = false } = {}) => {
       if (!item) return;
       const reqSeq = ++loadRequestSeqRef.current;
+      let handedToViewer = false;
       if (loadWatchdogRef.current) {
         clearTimeout(loadWatchdogRef.current);
         loadWatchdogRef.current = null;
@@ -4760,21 +5173,25 @@ export default function TripoPanel({
       if (isImageHistoryItem(item)) {
         setGenStatus(item.status);
         setSegmentProcessing(false);
-        if (showLoading) setLoadingId(null);
+        if (showLoading) {
+          setLoadingId(null);
+          setViewerLoading(false);
+        }
         return;
       }
 
       if (showLoading) {
         setLoadingId(item.id);
+        setViewerLoading(true);
         // Rapid-switch safety: never allow infinite loading overlay.
         loadWatchdogRef.current = setTimeout(() => {
           if (loadRequestSeqRef.current === reqSeq) {
             setLoadingId(null);
+            setViewerLoading(false);
             setSegmentProcessing(false);
           }
         }, 12000);
       }
-      setViewerHistId(item.id);
       setGenStatus(item.status);
       setSegmentProcessing(false);
       setSegmentHighlight(false);
@@ -4782,39 +5199,59 @@ export default function TripoPanel({
         resolveViewerModeForModelChange(currentMode, item?.mode),
       );
 
-      if (item.model_url) {
-        try {
-          const b = await fetchProxy(item.model_url, item.taskId);
-          if (!t.cancelled) {
-            revokeBlobUrl(prevUrl.current);
-            setModelUrl(b);
-            prevUrl.current = b;
-          } else {
-            revokeBlobUrl(b);
+      if (!item.model_url) {
+        if (loadRequestSeqRef.current === reqSeq) {
+          if (loadWatchdogRef.current) {
+            clearTimeout(loadWatchdogRef.current);
+            loadWatchdogRef.current = null;
           }
-        } catch (loadErr) {
-          if (loadErr?.status === 410 || loadErr?.status === 404) {
-            console.warn(
-              "[loadHistoryIntoViewer] expiring history item after proxy failure:",
-              loadErr.message,
+          if (showLoading) setLoadingId(null);
+          setViewerLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const b = await loadHistoryModelBlob(item);
+        if (!t.cancelled) {
+          revokeBlobUrl(prevUrl.current);
+          setModelUrl(b);
+          setViewerHistId(item.id);
+          prevUrl.current = b;
+          handedToViewer = !!b;
+        } else {
+          revokeBlobUrl(b);
+        }
+      } catch (loadErr) {
+        if (loadErr?.status === 410 || loadErr?.status === 404) {
+          console.warn(
+            "[loadHistoryIntoViewer] expiring history item after proxy failure:",
+            loadErr.message,
+          );
+          if (!t.cancelled) {
+            toast.error(
+              "This Tripo asset is no longer available and has been removed from history.",
             );
-            if (!t.cancelled) {
+            await purgeExpiredHistoryItem(item);
+          }
+        } else {
+          console.warn(
+            "[loadHistoryIntoViewer] fetchProxy failed:",
+            loadErr.message,
+          );
+          if (!t.cancelled) {
+            if (
+              loadErr?.status === 403 &&
+              (loadErr?.code === "MARKETPLACE_MODEL_ACCESS_REQUIRED" ||
+                isMarketplaceHistoryModelSource(item, BASE_URL))
+            ) {
               toast.error(
-                "This Tripo asset is no longer available and has been removed from history.",
+                "Marketplace model access is locked for this account. The preview remains visible, but loading or editing the model requires ownership or purchase.",
               );
-              await purgeExpiredHistoryItem(item);
-            }
-          } else {
-            console.warn(
-              "[loadHistoryIntoViewer] fetchProxy failed:",
-              loadErr.message,
-            );
-            if (!t.cancelled) {
-              if (showLoading || loadErr?.status === 403) {
-                toast.error(
-                  "The model link is unavailable. Please refresh or generate it again.",
-                );
-              }
+            } else if (showLoading || loadErr?.status === 403) {
+              toast.error(
+                "The model link is unavailable. Please refresh or generate it again.",
+              );
             }
           }
         }
@@ -4826,9 +5263,10 @@ export default function TripoPanel({
           loadWatchdogRef.current = null;
         }
         if (showLoading) setLoadingId(null);
+        if (!handedToViewer) setViewerLoading(false);
       }
     },
-    [fetchProxy, purgeExpiredHistoryItem, revokeBlobUrl, setViewMode],
+    [loadHistoryModelBlob, purgeExpiredHistoryItem, revokeBlobUrl, setViewMode],
   );
 
   const applyHistorySelection = useCallback(
@@ -4839,6 +5277,7 @@ export default function TripoPanel({
       const isMultiviewHistoryItem =
         imageTaskType === "generate_multiview_image" ||
         imageTaskType === "edit_multiview_image";
+      const selectedModelTaskKey = item?.taskId || (!isImageSet ? item?.id : null);
       setManualSelectedItem(item);
       setSelectedPreviewThumb(
         getModelPreviewImageUrl(item) ||
@@ -4849,27 +5288,24 @@ export default function TripoPanel({
       );
       setSelHistId(item.id);
       setGenStatus(item.status);
+      pendingUrlHistoryId.current = null;
       pendingUrlTaskId.current = null;
       setLoadingId(null);
-      programmaticUrlRef.current = item?.taskId || null;
-      if (item?.taskId)
-        setSearchParams(
-          (prev) => {
-            const n = new URLSearchParams(prev);
-            n.set("tripoTaskId", item.taskId);
-            return n;
-          },
-          { replace: true },
-        );
-      else
-        setSearchParams(
-          (prev) => {
-            const n = new URLSearchParams(prev);
-            n.delete("tripoTaskId");
-            return n;
-          },
-          { replace: true },
-        );
+      programmaticUrlRef.current = {
+        historyId: item?.id || null,
+        taskId: item?.taskId || null,
+      };
+      setSearchParams(
+        (prev) => {
+          const n = new URLSearchParams(prev);
+          if (item?.id) n.set("tripoHistoryId", item.id);
+          else n.delete("tripoHistoryId");
+          if (item?.taskId) n.set("tripoTaskId", item.taskId);
+          else n.delete("tripoTaskId");
+          return n;
+        },
+        { replace: true },
+      );
       setSegmentHighlight(false);
       if (!isImageSet) {
         setViewMode((currentMode) =>
@@ -4877,26 +5313,33 @@ export default function TripoPanel({
         );
       }
 
-      if (item?.taskId) {
-        if (isMultiviewHistoryItem) {
-          setMultiviewOriginalTaskId(item.taskId);
-          setMultiviewSourceMode("generated_views");
-          void hydrateMultiviewImagesFromHistory(item, {
-            preferUpload: mode === "generate" && genTab === "multi",
-          });
-        } else if (!isImageSet) {
-          setSegId(item.taskId);
-          setFillId(item.taskId);
-          setRetopoId(item.taskId);
-          setTexId(item.taskId);
-          setAnimId(item.taskId);
-          setEditId(item.taskId);
-          setRefineId(item.taskId);
-          setRefineManualOverride(false);
-          setStylizeId(item.taskId);
-        } else {
-          setMultiviewImageMode("generate_image");
-        }
+      if (item?.taskId && isMultiviewHistoryItem) {
+        setMultiviewOriginalTaskId(item.taskId);
+        setMultiviewSourceMode("generated_views");
+        void hydrateMultiviewImagesFromHistory(item, {
+          preferUpload: mode === "generate" && genTab === "multi",
+        });
+      } else if (!isImageSet && selectedModelTaskKey) {
+        setSegId(selectedModelTaskKey);
+        setFillId(selectedModelTaskKey);
+        setRetopoId(selectedModelTaskKey);
+        setTexId(selectedModelTaskKey);
+        setAnimId(selectedModelTaskKey);
+        setEditId(selectedModelTaskKey);
+        setRefineId(selectedModelTaskKey);
+        setRefineManualOverride(false);
+        setStylizeId(selectedModelTaskKey);
+      } else if (isImageSet) {
+        setMultiviewImageMode("generate_image");
+      } else {
+        setSegId("");
+        setFillId("");
+        setRetopoId("");
+        setTexId("");
+        setAnimId("");
+        setEditId("");
+        setRefineId("");
+        setStylizeId("");
       }
       logFrontendDebug("[TripoPanel][history-select]", {
         taskId: item?.taskId || null,
@@ -4918,8 +5361,8 @@ export default function TripoPanel({
         const rigId = isAnimItem
           ? item.params?.originalModelTaskId ||
           item.params?.original_model_task_id ||
-          item.taskId
-          : item.taskId;
+          selectedModelTaskKey
+          : selectedModelTaskKey;
         setRiggedId(rigId || null);
         setRigStep("rigged");
         setShowRig(true);
@@ -5084,6 +5527,13 @@ export default function TripoPanel({
           case "generate":
             if (genTab === "text") {
               const isUltra = meshQ === "ultra" && _isModern;
+              const seedParams = buildTripoSeedParams({
+                modelVersion: effectiveModel,
+                textureEnabled: texOn || effectivePbrOn,
+                modelSeed,
+                imageSeed,
+                textureSeed,
+              });
               body = {
                 type: "text_to_model",
                 prompt: stylePrefix + prompt.trim(),
@@ -5100,10 +5550,7 @@ export default function TripoPanel({
                 ...(inParts && { generate_parts: true }),
                 ...(quadMesh && { quad: true }),
                 ...(smartLowPoly && { smart_low_poly: true }),
-                ...(modelSeed != null && { model_seed: modelSeed }),
-                ...(imageSeed != null && { image_seed: imageSeed }),
-                ...(texOn &&
-                  textureSeed != null && { texture_seed: textureSeed }),
+                ...seedParams,
                 ...(generationCompress && { compress: generationCompress }),
                 ...(generationOrientation && {
                   orientation: generationOrientation,
@@ -5118,6 +5565,13 @@ export default function TripoPanel({
             } else if (genTab === "multi") {
               const isUltra = meshQ === "ultra" && _isModern;
               const isP1 = effectiveModel === "P1-20260311";
+              const seedParams = buildTripoSeedParams({
+                modelVersion: effectiveModel,
+                textureEnabled: texOn || effectivePbrOn,
+                modelSeed,
+                imageSeed,
+                textureSeed,
+              });
               let originalTaskId = null;
               let files = null;
 
@@ -5151,10 +5605,7 @@ export default function TripoPanel({
                 ...(!isP1 && quadMesh && { quad: true }),
                 ...(!isP1 && smartLowPoly && { smart_low_poly: true }),
                 ...(!isP1 && inParts && { generate_parts: true }),
-                ...(modelSeed != null && { model_seed: modelSeed }),
-                ...(imageSeed != null && { image_seed: imageSeed }),
-                ...(texOn &&
-                  textureSeed != null && { texture_seed: textureSeed }),
+                ...seedParams,
                 ...(generationCompress && { compress: generationCompress }),
                 ...(generationOrientation && {
                   orientation: generationOrientation,
@@ -5170,6 +5621,13 @@ export default function TripoPanel({
               // Unify Single and Batch images
               const isUltra = meshQ === "ultra" && _isModern;
               const isP1 = effectiveModel === "P1-20260311";
+              const seedParams = buildTripoSeedParams({
+                modelVersion: effectiveModel,
+                textureEnabled: texOn || effectivePbrOn,
+                modelSeed,
+                imageSeed,
+                textureSeed,
+              });
               const inputImages = (batchImages ?? [])
                 .map(toTripoImageRef)
                 .filter(Boolean);
@@ -5193,10 +5651,7 @@ export default function TripoPanel({
                 ...(!isP1 && quadMesh && { quad: true }),
                 ...(!isP1 && smartLowPoly && { smart_low_poly: true }),
                 ...(!isP1 && inParts && { generate_parts: true }),
-                ...(modelSeed != null && { model_seed: modelSeed }),
-                ...(imageSeed != null && { image_seed: imageSeed }),
-                ...(texOn &&
-                  textureSeed != null && { texture_seed: textureSeed }),
+                ...seedParams,
                 ...(generationCompress && { compress: generationCompress }),
                 ...(generationOrientation && {
                   orientation: generationOrientation,
@@ -5240,10 +5695,43 @@ export default function TripoPanel({
             break;
           }
           case "retopo": {
-            const retopoSourceTaskId = retopoId.trim() || srcId;
-            const _retopoSrc = history.find(
-              (h) => h.taskId === retopoSourceTaskId,
-            );
+            let retopoSourceTaskId = retopoId.trim() || srcId;
+            const retopoSourceProbe = {
+              id: retopoSourceTaskId,
+              taskId: retopoSourceTaskId,
+            };
+            const _retopoSrc =
+              history.find((h) =>
+                historyItemsReferToSameTask(h, retopoSourceProbe),
+              ) ||
+              optimisticItems.find((h) =>
+                historyItemsReferToSameTask(h, retopoSourceProbe),
+              ) ||
+              (historyItemsReferToSameTask(activeH, retopoSourceProbe)
+                ? activeH
+                : null) ||
+              (historyItemsReferToSameTask(manualSelectedItem, retopoSourceProbe)
+                ? manualSelectedItem
+                : null) ||
+              (activeH?.source === "trellis" ? activeH : null);
+            const importedTripoTaskId = await ensureTripoImportForHistoryItem(_retopoSrc);
+            if (importedTripoTaskId) {
+              retopoSourceTaskId = importedTripoTaskId;
+              setRetopoId(importedTripoTaskId);
+              setProgress(0);
+              setStatusMsg("Starting retopo...");
+              snapshotExtras = {
+                ...snapshotExtras,
+                preprocessTaskId: importedTripoTaskId,
+                preprocessTaskType: "import_model",
+                bridgeSourceTaskId:
+                  _retopoSrc?.taskId || _retopoSrc?.task_id || _retopoSrc?.id,
+                ...(_retopoSrc?.source === "trellis" && {
+                  trellisSourceTaskId:
+                    _retopoSrc?.taskId || _retopoSrc?.task_id || _retopoSrc?.id,
+                }),
+              };
+            }
             const _retopoName = _retopoSrc?.name || _retopoSrc?.prompt || "";
             body = smartLowPoly
               ? {
@@ -5416,6 +5904,31 @@ export default function TripoPanel({
             return;
         }
 
+        if (body?.original_model_task_id) {
+          const bridgeActionSourceItem = findActionSourceItemByTaskKey(body.original_model_task_id);
+          const importedBridgeTaskId =
+            await ensureTripoImportForHistoryItem(bridgeActionSourceItem);
+          if (importedBridgeTaskId) {
+            const bridgeSourceTaskId =
+              bridgeActionSourceItem?.taskId ||
+              bridgeActionSourceItem?.task_id ||
+              bridgeActionSourceItem?.id ||
+              body.original_model_task_id;
+            body = { ...body, original_model_task_id: importedBridgeTaskId };
+            setProgress(0);
+            setStatusMsg("Starting Tripo action...");
+            snapshotExtras = {
+              ...snapshotExtras,
+              preprocessTaskId: importedBridgeTaskId,
+              preprocessTaskType: "import_model",
+              bridgeSourceTaskId,
+              ...((bridgeActionSourceItem?.source === "trellis") && {
+                trellisSourceTaskId: bridgeSourceTaskId,
+              }),
+            };
+          }
+        }
+
         logFrontendDebug("[TripoPanel][submit-debug] built body:", {
           mode,
           genTab,
@@ -5453,9 +5966,9 @@ export default function TripoPanel({
           smartLowPoly: !!smartLowPoly,
           polycount: polycount > 0 ? polycount : undefined,
           tPose: !!tPose,
-          modelSeed: modelSeed ?? undefined,
-          imageSeed: imageSeed ?? undefined,
-          textureSeed: textureSeed ?? undefined,
+          modelSeed: body.model_seed ?? modelSeed ?? undefined,
+          imageSeed: body.image_seed ?? imageSeed ?? undefined,
+          textureSeed: body.texture_seed ?? textureSeed ?? undefined,
           autoSize: !!autoSize,
           exportUv: exportUv === false ? false : undefined,
           generationCompress: generationCompress || undefined,
@@ -5781,6 +6294,10 @@ export default function TripoPanel({
     resolveHistoryDisplayName,
     getTripoImageType,
     activeH,
+    manualSelectedItem,
+    optimisticItems,
+    ensureTripoImportForHistoryItem,
+    findActionSourceItemByTaskKey,
     generationModel,
     generationOrientation,
     generationCompress,
@@ -5960,7 +6477,7 @@ export default function TripoPanel({
   const onParallelTaskSuccess = useCallback(
     async (inst, d, blobUrl) => {
       const thisOptimisticId = inst.taskId ? `tripo_${inst.taskId}` : null;
-      const resolvedModelUrl = resolveTripoModelUrl(d);
+      const resolvedModelUrl = resolveTripoModelUrl(d, { type: inst.snapshot?.type });
       const previewUrls = extractTripoPreviewImageUrls(d);
       const previewHistoryFields = buildPreviewHistoryFields(previewUrls);
 
@@ -6349,16 +6866,21 @@ export default function TripoPanel({
   const onHistoryLoad = useCallback(
     (items) => {
       // URL param takes priority over sessionStorage
+      const urlHistoryId = pendingUrlHistoryId.current;
       const urlTaskId = pendingUrlTaskId.current;
-      const item = urlTaskId
-        ? items.find((i) => i.taskId === urlTaskId || i.id === urlTaskId)
-        : _selHistId
-          ? items.find((i) => i.id === _selHistId)
-          : null;
+      let item = null;
+      if (urlHistoryId) {
+        item = items.find((i) => i.id === urlHistoryId) || null;
+      } else if (urlTaskId) {
+        item = items.find((i) => i.taskId === urlTaskId || i.id === urlTaskId) || null;
+      } else if (_selHistId) {
+        item = items.find((i) => i.id === _selHistId) || null;
+      }
       if (!item) {
         setLoadingId(null);
         return;
       }
+      pendingUrlHistoryId.current = null;
       pendingUrlTaskId.current = null;
       void selHist(item);
     },
@@ -6366,14 +6888,20 @@ export default function TripoPanel({
   );
 
   useEffect(() => {
+    const pendingHistoryId = pendingUrlHistoryId.current;
     const pendingTaskId = pendingUrlTaskId.current;
-    if (!pendingTaskId) return;
+    if (!pendingHistoryId && !pendingTaskId) return;
 
     const pendingItem = [...optimisticItems, ...history].find(
-      (item) => item.taskId === pendingTaskId || item.id === pendingTaskId,
+      (item) =>
+        (pendingHistoryId && item.id === pendingHistoryId) ||
+        (!pendingHistoryId &&
+          pendingTaskId &&
+          (item.taskId === pendingTaskId || item.id === pendingTaskId)),
     );
     if (!pendingItem) return;
 
+    pendingUrlHistoryId.current = null;
     pendingUrlTaskId.current = null;
     setLoadingId(null);
     void selHist(pendingItem);
@@ -6528,7 +7056,7 @@ export default function TripoPanel({
     }
     return (
       {
-        generate: "Generate Model",
+        generate: "Evolve Asset",
         retopo: "Retopology",
         refine: "Refine Model",
         stylize: "Apply Style",
@@ -6620,30 +7148,49 @@ export default function TripoPanel({
   }, [user?.uid, jobs, history, selHist]);
 
   // Synchronize active model with tripoTaskId URL parameter
+  const urlHistoryIdParam = searchParams.get("tripoHistoryId");
   const urlTaskIdParam = searchParams.get("tripoTaskId");
   const urlTaskIdParamRef = useRef(urlTaskIdParam);
   urlTaskIdParamRef.current = urlTaskIdParam;
   useEffect(() => {
-    if (!urlTaskIdParam) return;
+    const urlSelectionKey = `${urlHistoryIdParam || ""}|${urlTaskIdParam || ""}`;
+    if (!urlHistoryIdParam && !urlTaskIdParam) {
+      lastAppliedUrlSelectionRef.current = null;
+      return;
+    }
     // Skip URL changes we initiated ourselves (saveHist, selection sync)
-    if (programmaticUrlRef.current === urlTaskIdParam) {
+    if (
+      programmaticUrlRef.current?.historyId === (urlHistoryIdParam || null) &&
+      programmaticUrlRef.current?.taskId === (urlTaskIdParam || null)
+    ) {
       programmaticUrlRef.current = null;
+      lastAppliedUrlSelectionRef.current = urlSelectionKey;
       return;
     }
     // Read latest values via refs — avoids history/activeTaskId as deps
     // which would re-trigger on every Firestore snapshot or state update
-    if (urlTaskIdParam === activeTaskIdRef.current) return;
-    const histItem = historyRef.current.find(
-      (h) => h.taskId === urlTaskIdParam,
-    );
+    if (urlSelectionKey === lastAppliedUrlSelectionRef.current) return;
+    if (urlHistoryIdParam && urlHistoryIdParam === selHistId) {
+      lastAppliedUrlSelectionRef.current = urlSelectionKey;
+      return;
+    }
+    if (!urlHistoryIdParam && urlTaskIdParam === activeTaskIdRef.current) {
+      lastAppliedUrlSelectionRef.current = urlSelectionKey;
+      return;
+    }
+    const histItem = urlHistoryIdParam ? historyRef.current.find((h) => h.id === urlHistoryIdParam)
+      : historyRef.current.find((h) => h.taskId === urlTaskIdParam);
     if (histItem) {
+      lastAppliedUrlSelectionRef.current = urlSelectionKey;
       void selHist(histItem);
     } else {
+      lastAppliedUrlSelectionRef.current = urlSelectionKey;
+      pendingUrlHistoryId.current = urlHistoryIdParam || null;
       pendingUrlTaskId.current = urlTaskIdParam;
       setLoadingId("__url_pending__");
     }
     // Only re-run when the URL param itself changes (external navigation)
-  }, [urlTaskIdParam, selHist]);
+  }, [urlHistoryIdParam, urlTaskIdParam, selHist, selHistId]);
 
   return (
     <StudioLayout
@@ -7197,14 +7744,18 @@ export default function TripoPanel({
                 >
                 {/* Model name row */}
                 <div className="tp-asset-name-field relative z-10 flex flex-col gap-2">
+                  <div className="tp-asset-name-row flex items-center gap-3 px-1">
+                    <span className="tp-asset-name-label">Asset Name</span>
+                    <div className="tp-asset-name-rule flex-1" />
+                  </div>
                   <input
                     className="tp-asset-name-input w-full text-sm placeholder:text-zinc-500 focus:outline-none transition-all duration-200"
-                    placeholder="Name"
+                    placeholder="Optional asset name"
                     data-suggested-name={
                       prompt
                         ? prompt.trim().split(/\s+/).slice(0, 2).join(" ") ||
-                        "Model neve…"
-                        : "Model neve…"
+                        "Untitled model"
+                        : "Untitled model"
                     }
                     value={modelName}
                     onChange={(e) => setModelName(e.target.value)}
@@ -7311,7 +7862,7 @@ export default function TripoPanel({
                         <span>CANCEL ({pendingCountdown}s)</span>
                       </button>
                     </div>
-                  ) : isRunning ? (
+                  ) : isRunning || trellisTransferActive ? (
                     <div className="fade-up">
                       {/* Running header row */}
                       <div
@@ -7349,7 +7900,7 @@ export default function TripoPanel({
                               fontFamily: "'JetBrains Mono', monospace",
                             }}
                           >
-                            {genLabel}
+                            {trellisTransferActive ? "Model Transfer" : genLabel}
                           </span>
                         </div>
                         <span
@@ -7366,7 +7917,7 @@ export default function TripoPanel({
                             fontFamily: "'JetBrains Mono', monospace",
                           }}
                         >
-                          PROCESSING
+                          {trellisTransferActive ? "TRANSFER" : "PROCESSING"}
                         </span>
                       </div>
                       {/* Progress bar */}
@@ -7414,7 +7965,9 @@ export default function TripoPanel({
                             fontFamily: "'JetBrains Mono', monospace",
                           }}
                         >
-                          TRIPO
+                          {trellisTransferActive
+                            ? statusMsg || "Transferring model to Tripo..."
+                            : statusMsg || "TRIPO"}
                         </span>
                         <span
                           style={{
@@ -7439,25 +7992,28 @@ export default function TripoPanel({
                           fontWeight: 700,
                           letterSpacing: "0.16em",
                           textTransform: "uppercase",
-                          cursor: "pointer",
+                          cursor: trellisTransferActive ? "wait" : "pointer",
                           fontFamily: "'JetBrains Mono', monospace",
                           transition: "all 0.15s",
                         }}
+                        disabled={trellisTransferActive}
                         onMouseEnter={(e) => {
+                          if (trellisTransferActive) return;
                           e.currentTarget.style.background =
                             "rgba(239,68,68,0.15)";
                           e.currentTarget.style.borderColor =
                             "rgba(239,68,68,0.4)";
                         }}
                         onMouseLeave={(e) => {
+                          if (trellisTransferActive) return;
                           e.currentTarget.style.background =
                             "rgba(239,68,68,0.08)";
                           e.currentTarget.style.borderColor =
                             "rgba(239,68,68,0.2)";
                         }}
-                        onClick={() => handleStop()}
+                        onClick={() => !trellisTransferActive && handleStop()}
                       >
-                        TERMINATE
+                        {trellisTransferActive ? "TRANSFER ACTIVE" : "TERMINATE"}
                       </button>
                     </div>
                   ) : (
@@ -7519,36 +8075,74 @@ export default function TripoPanel({
                       {tripoServiceDisabledReason ? (
                         <ServiceUnavailableNotice message={tripoServiceDisabledReason} className="mb-3" />
                       ) : null}
-                      <motion.button
-                        whileTap={{ scale: 0.97 }}
-<<<<<<< HEAD
-                        className={`tp-gen-btn ${canGen ? "go" : "no"} w-full h-12 flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-200 ${
-                          canGen
-=======
-                        className={`w-full h-12 rounded-xl flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-300 ${canGen
->>>>>>> e38a18fa3e5dde6d4c390a976c0131d8ad1379e6
-                            ? "bg-[#8a2be2] text-white border border-[#8a2be2]/50 shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:bg-[#9c40f4] hover:shadow-[0_0_40px_rgba(138,43,226,0.5)]"
-                            : "bg-white/[0.03] text-zinc-500 border border-white/5 cursor-not-allowed"
-                          }`}
-                        onClick={handleGen}
-                        disabled={!canGen}
-                        title={
-                          activeTasksRunningCount >= PARALLEL_LIMIT
-                            ? `Maximum parallel tasks reached (${PARALLEL_LIMIT}/${PARALLEL_LIMIT})`
-                            : operationDisabledReason || undefined
-                        }
-                      >
-                        <span className="relative z-10 flex items-center justify-center gap-3">
-                        {genLabel}
-                        {canGen && (
-                          <div className="flex items-center gap-1.5 ml-3 pl-3 border-l border-white/20">
-                            <CoinIcon size={14} />
-                            <span className="text-[13px] font-black">{genCost}</span>
-                          </div>
-                        )}
-                          <Zap className="h-4 w-4 fill-current" />
-                        </span>
-                      </motion.button>
+                      <div className="tp-generation-footer-shell relative z-10">
+                        <motion.button
+                          whileHover={
+                            canGen
+                              ? {
+                                scale: 1.01,
+                                backgroundColor: "rgba(255,255,255,0.03)",
+                              }
+                              : undefined
+                          }
+                          whileTap={{ scale: 0.97 }}
+                          className={`tp-gen-btn ${canGen ? "go" : "no"} w-full flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-200`}
+                          onClick={handleGen}
+                          disabled={!canGen}
+                          title={
+                            activeTasksRunningCount >= PARALLEL_LIMIT
+                              ? `Maximum parallel tasks reached (${PARALLEL_LIMIT}/${PARALLEL_LIMIT})`
+                              : operationDisabledReason || undefined
+                          }
+                        >
+                          {canGen && <div className="tp-generation-footer-glow" />}
+                          {canGen && (
+                            <div className="tp-generation-footer-ring">
+                              <motion.div
+                                animate={{ rotate: 360 }}
+                                transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
+                                className="tp-generation-footer-ring-spin"
+                              />
+                              <div className="tp-generation-footer-ring-core" />
+                            </div>
+                          )}
+                          <AnimatePresence mode="wait">
+                            <motion.div
+                              key={canGen ? "ready" : "idle"}
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              className="tp-generation-footer-copy relative z-10 flex items-center justify-center gap-3"
+                            >
+                              <span className={canGen ? "text-white" : "text-zinc-700"}>
+                                {genLabel}
+                              </span>
+                              <div className="tp-generation-footer-status">
+                                {canGen && (
+                                  <div className="tp-generation-footer-cost">
+                                    <CoinIcon size={13} />
+                                    <span className="text-[12px] font-black">{genCost}</span>
+                                  </div>
+                                )}
+                                <div className="tp-generation-footer-icon">
+                                  <Zap className={`h-3.5 w-3.5 transition-all duration-500 ${canGen ? "text-primary fill-primary/20" : "text-zinc-800"}`} />
+                                  {canGen && (
+                                    <motion.div
+                                      animate={{ scale: [1, 1.35, 1], opacity: [0, 0.28, 0] }}
+                                      transition={{ duration: 3, repeat: Infinity }}
+                                      className="tp-generation-footer-icon-pulse"
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                            </motion.div>
+                          </AnimatePresence>
+                          <div className="tp-generation-footer-gloss" />
+                        </motion.button>
+                        <div className="tp-generation-footer-meta">
+                          Spatial Directive Stream v2.0
+                        </div>
+                      </div>
                     </>
                   )}
                 </div>
@@ -7569,6 +8163,11 @@ export default function TripoPanel({
               refreshTrigger={refreshTrigger}
               optimisticItems={optimisticItems}
               firestoreCollection="tripo_history"
+              firestoreCollectionsByTab={{
+                tripo: "tripo_history",
+                trellis: "trellis_history",
+                upload: "tripo_history",
+              }}
               onSelect={selHist}
               onReuse={reuse}
               onHistoryLoad={onHistoryLoad}
@@ -7587,7 +8186,7 @@ export default function TripoPanel({
                   return;
                 }
                 try {
-                  const b = await fetchProxy(i.model_url, i.taskId);
+                  const b = await loadHistoryModelBlob(i);
                   setDlItem({ blobUrl: b, item: i });
                   setDlOpen(true);
                 } catch (e) {
@@ -7641,6 +8240,9 @@ export default function TripoPanel({
         viewerLoading={viewerLoading}
         setViewerLoading={setViewerLoading}
         isRunning={isRunning}
+        trellisTransferActive={trellisTransferActive}
+        statusMsg={statusMsg}
+        progress={progress}
         camP={camP}
         sceneRef={sceneRef}
         dlItem={dlItem}
@@ -7673,7 +8275,6 @@ export default function TripoPanel({
         segmentProcessing={segmentProcessing}
         setSegmentProcessing={setSegmentProcessing}
         segmentHighlight={segmentHighlight}
-        setSegmentHighlight={setSegmentHighlight}
       />
     </StudioLayout>
   );
@@ -7725,6 +8326,9 @@ function TripoWorkspaceWrapper({
   viewerLoading,
   setViewerLoading,
   isRunning,
+  trellisTransferActive,
+  statusMsg,
+  progress,
   camP,
   sceneRef,
   dlItem,
@@ -7750,7 +8354,6 @@ function TripoWorkspaceWrapper({
   segmentProcessing,
   setSegmentProcessing,
   segmentHighlight,
-  setSegmentHighlight,
 }) {
   const { smoothL, smoothR } = useContext(StudioLayoutContext);
   const { isCompactHud, hudCollapsed, setHudCollapsed } = useCompactHudCollapse();
@@ -7788,15 +8391,8 @@ function TripoWorkspaceWrapper({
           className="tp-mobile-top-hud h-12 flex-shrink-0 border-b border-white/5 relative z-[60] px-3 bg-[#0a0a0f]/90 backdrop-blur-xl overflow-x-auto overflow-y-hidden md:overflow-visible md:overflow-x-visible md:overflow-y-visible"
         >
           <div className="tp-top-hud-stage">
-            <div className="tp-mobile-view-toggles tp-top-hud-left">
-              <IconBtn
-                icon={<Scissors className="w-4 h-4" />}
-                tip="Segment View (Glass + Poly Wire)"
-                active={segmentHighlight}
-                color={color}
-                onClick={() => setSegmentHighlight((v) => !v)}
-              />
-              {modelUrl && (
+            {modelUrl && (
+              <div className="tp-mobile-view-toggles tp-top-hud-left">
                 <WireframeControl
                   active={wireOv}
                   onToggle={() => setWireOv((v) => !v)}
@@ -7806,15 +8402,13 @@ function TripoWorkspaceWrapper({
                   onColorChange={setWireC}
                   accentColor={color}
                 />
-              )}
-              {modelUrl && (
                 <RigControl
                   active={showRig}
                   onToggle={() => setShowRig((v) => !v)}
                   rigged={!!riggedId}
                 />
-              )}
-            </div>
+              </div>
+            )}
             <div
               className="tp-mobile-top-hud-views tp-top-hud-views flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0"
               style={{ flexWrap: "wrap" }}
@@ -7952,6 +8546,37 @@ function TripoWorkspaceWrapper({
             >
               <Loader2 className="h-3 w-3 animate-spin text-sky-300" />
               <span>Loading Model</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {trellisTransferActive && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-[#05050c]/60 backdrop-blur-xl"
+            >
+              <div className="glass-panel flex min-w-[280px] max-w-[420px] flex-col items-center gap-4 rounded-[1.25rem] border border-sky-300/20 bg-[#0b0b14]/80 px-8 py-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.42)]">
+                <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-sky-300/25 bg-white/[0.065] shadow-[0_0_30px_rgba(47,140,255,0.18)]">
+                  <Loader2 className="h-6 w-6 animate-spin text-sky-300" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-black uppercase tracking-[0.35em] italic text-white">
+                    Model Transfer
+                  </p>
+                  <p className="mt-2 text-[9px] font-bold uppercase tracking-[0.22em] text-sky-100/70">
+                    {statusMsg || "Transferring model to Tripo..."}
+                  </p>
+                </div>
+                <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-300 to-purple-400 shadow-[0_0_18px_rgba(47,140,255,0.38)] transition-[width] duration-300"
+                    style={{ width: `${Math.max(6, Math.min(progress || 0, 95))}%` }}
+                  />
+                </div>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>

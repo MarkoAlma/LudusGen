@@ -61,7 +61,7 @@ export const STYLE_OPTIONS = [
     id: 'realistic', 
     label: 'Realistic',
     emoji: '📷',
-    prefix: 'Realistic 3D model, physically based material definition, natural anatomical proportions, layered surface detail, subtle texture variation, ',
+    prefix: 'realistic, ',
     tip: 'Realistic - physically based materials, natural proportions'
   },
 
@@ -69,7 +69,7 @@ export const STYLE_OPTIONS = [
     id: 'semi_realistic', 
     label: 'Semi-Realistic',
     emoji: '🧍',
-    prefix: 'Semi-realistic 3D model, balanced anatomical proportions, slightly simplified forms, clean edge transitions, controlled surface detailing, ',
+    prefix: 'semi-realistic, ',
     tip: 'Semi-realistic - balanced form, lightly stylized proportions'
   },
 
@@ -77,7 +77,7 @@ export const STYLE_OPTIONS = [
     id: 'stylized', 
     label: 'Stylized',
     emoji: '🎨',
-    prefix: 'Stylized 3D model, simplified primary shapes, defined silhouette, smooth surface transitions, reduced micro-detail, ',
+    prefix: 'stylized, ',
     tip: 'Stylized - simplified primary shapes, readable silhouette'
   },
 
@@ -85,7 +85,7 @@ export const STYLE_OPTIONS = [
     id: 'cartoon', 
     label: 'Cartoon',
     emoji: '🎪',
-    prefix: 'Cartoon 3D model, exaggerated anatomical proportions, rounded geometry, smooth continuous surfaces, bold primary shape hierarchy, ',
+    prefix: 'cartoon, ',
     tip: 'Cartoon - exaggerated proportions, rounded forms'
   },
 
@@ -93,7 +93,7 @@ export const STYLE_OPTIONS = [
     id: 'voxel', 
     label: 'Voxel',
     emoji: '🟫',
-    prefix: 'Voxel-based 3D model, high-density cubic voxel grid, visible stepped pixel structure, discrete block geometry, axis-aligned construction, ',
+    prefix: 'voxel, ',
     tip: 'Voxel - denser pixel grid, stepped block shapes'
   },
 
@@ -102,7 +102,7 @@ export const STYLE_OPTIONS = [
     id: 'hard_surface', 
     label: 'Hard Surface',
     emoji: '⚙️',
-    prefix: 'Hard-surface 3D model, sharp edge definition, mechanical panel segmentation, precise beveled edges, structured layered components, ',
+    prefix: 'hard-surface, ',
     tip: 'Hard Surface - precise edges, panel segmentation, mechanical details'
   },
 
@@ -110,7 +110,7 @@ export const STYLE_OPTIONS = [
     id: 'clay', 
     label: 'Clay',
     emoji: '🗿',
-    prefix: 'Clay sculpt 3D model, uniform matte surface material, smooth continuous topology, hand-sculpted form transitions, minimal surface variation, ',
+    prefix: 'clay sculpt, ',
     tip: 'Clay - uniform matte surface, sculpted look'
   }
 ];

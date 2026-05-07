@@ -21,15 +21,33 @@ export const resolveTripoUrlNode = (node) => {
   );
 };
 
-export function resolveTripoModelUrl(payload) {
+function getRetopoModelCandidates(out = {}, type = null) {
+  if (type === "smart_low_poly") {
+    return [
+      out.low_poly_model,
+      out.converted_model,
+    ];
+  }
+  return [
+    out.converted_model,
+    out.low_poly_model,
+  ];
+}
+
+export function resolveTripoModelUrl(payload, opts = {}) {
   if (!payload) return null;
 
   const topLevel = resolveTripoUrlNode(payload.modelUrl) || resolveTripoUrlNode(payload.model_url) || resolveTripoUrlNode(payload.url);
   if (topLevel) return topLevel;
 
   const out = payload.output || payload.rawOutput || {};
+  const type = opts.type || payload.type || payload.taskType || payload.params?.type || null;
   const animatedModel = Array.isArray(out.animated_models) ? out.animated_models[0] : out.animated_model;
+  const retopoCandidates = ["convert_model", "smart_low_poly"].includes(type)
+    ? getRetopoModelCandidates(out, type)
+    : [];
   const candidates = [
+    ...retopoCandidates,
     out.pbr_model,
     out.textured_model,
     out.model,

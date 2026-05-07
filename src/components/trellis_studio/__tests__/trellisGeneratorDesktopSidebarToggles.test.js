@@ -20,4 +20,16 @@ assert(
   "Trellis should wire both desktop side panels through StudioLayout so the left tools panel and right history panel can be toggled independently",
 );
 
+assert.equal(
+  source.includes("const [offsets, setOffsets]"),
+  false,
+  "Trellis should not mirror StudioLayout spring offsets into component state when the workspace does not consume them",
+);
+
+assert.equal(
+  source.includes("onOffsetChange={setOffsets}"),
+  false,
+  "Trellis should avoid per-frame offset state updates during sidebar animation when they are not used by the workspace",
+);
+
 console.log("trellisGeneratorDesktopSidebarToggles assertions passed");

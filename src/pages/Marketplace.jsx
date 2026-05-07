@@ -29,7 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { collection, doc as firestoreDoc, getDoc, getDocs, limit as firestoreLimit, orderBy, query, where } from 'firebase/firestore';
+import { collection, getDocs, limit as firestoreLimit, orderBy, query, where } from 'firebase/firestore';
 import { API_BASE } from '../api/client';
 import { MyUserContext } from '../context/MyUserProvider';
 import { auth, db } from '../firebase/firebaseApp';
@@ -133,6 +133,40 @@ function buildMarketplaceHeaders(headers = {}, token = '') {
   };
 }
 
+function resolveMarketplaceMediaUrl(url) {
+  if (!url) return null;
+  const value = String(url);
+  return value.startsWith('/api/') ? `${String(API_BASE).replace(/\/$/, '')}${value}` : value;
+}
+
+function normalizeMarketplaceHistorySourceCollection(sourceCollection, defaultCollection = '') {
+  const raw = String(sourceCollection || defaultCollection || '').trim();
+  const aliases = {
+    tripo: "tripo_history",
+    tripo3d: "tripo_history",
+    trellis: "trellis_history",
+    trellis3d: "trellis_history",
+    upload: "tripo_history",
+    uploads: "tripo_history",
+    image: "generated_images",
+    images: "generated_images",
+    audio: "generated_audio",
+  };
+  return aliases[raw.toLowerCase()] || raw;
+}
+
+function getPublishSourceCollection(item, assetType) {
+  const defaultCollection = assetType === 'image'
+    ? 'generated_images'
+    : assetType === 'audio'
+      ? 'generated_audio'
+      : 'tripo_history';
+  return normalizeMarketplaceHistorySourceCollection(
+    item?.sourceCollection || item?.collection || item?.source,
+    defaultCollection,
+  );
+}
+
 async function fetchMarketplacePublicJson(path, { token = '', retryWithoutAuth = true, headers = {}, ...init } = {}) {
   const url = String(path || '').startsWith('http') ? path : `${API_BASE}${path}`;
   const method = String(init.method || 'GET').toUpperCase();
@@ -164,15 +198,27 @@ function hydrateAssetForViewer(asset, ownedAssetIds = new Set(), viewerId = '', 
   if (!asset) return asset;
   const ownedIds = ownedAssetIds instanceof Set ? ownedAssetIds : new Set(ownedAssetIds || []);
   const ownedFlagBelongsToViewer = trustOwnedFlag || asset.ownershipViewerId === viewerId;
+  const owned = Boolean(
+    viewerId &&
+    asset.id &&
+    (ownedIds.has(asset.id) || (ownedFlagBelongsToViewer && asset.owned === true))
+  );
+  const viewerCanAccessFile = Boolean(
+    viewerId &&
+    asset.id &&
+    (asset.ownerId === viewerId || owned)
+  );
+  const inlineModelUrl = asset.type === '3d' && viewerCanAccessFile
+    ? `/api/marketplace/assets/${asset.id}/download?inline=1`
+    : null;
 
   return {
     ...asset,
-    owned: Boolean(
-      viewerId &&
-      asset.id &&
-      (ownedIds.has(asset.id) || (ownedFlagBelongsToViewer && asset.owned === true))
-    ),
+    owned,
     ownershipViewerId: viewerId || null,
+    viewerCanAccessFile: asset.viewerCanAccessFile || viewerCanAccessFile,
+    modelUrl: asset.modelUrl || inlineModelUrl,
+    modelPreviewUrl: asset.modelPreviewUrl || inlineModelUrl,
   };
 }
 
@@ -187,149 +233,104 @@ function triggerBlobDownload(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
-function getMarketplaceModelFileName(asset) {
-  return String(asset?.storage?.fileName || asset?.title || 'marketplace-model.glb')
-    .replace(/[^\w.-]+/g, '_')
-    .slice(0, 120);
-}
-
-function MarketplaceModelPreview({ asset, user }) {
-  const [previewState, setPreviewState] = useState({ assetId: '', modelUrl: '', error: '' });
-  // Track active blob URL in a ref — cleanup always revokes the correct URL,
-  // even when asset.id changes before the async state update arrives.
-  const activeBlobUrlRef = useRef('');
-  const canLoadModel = Boolean(user?.uid && (asset?.owned || asset?.ownerId === user.uid));
-  const modelFileName = getMarketplaceModelFileName(asset);
-  const currentPreview = previewState.assetId === asset?.id
-    ? previewState
-    : { assetId: asset?.id || '', modelUrl: '', error: '' };
-  const isLoading = Boolean(canLoadModel && asset?.id && !currentPreview.modelUrl && !currentPreview.error);
+function MarketplaceOwnedModelViewer({ asset, fallback }) {
+  const [viewerUrl, setViewerUrl] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!asset?.id || asset.type !== '3d' || !canLoadModel) {
-      return undefined;
-    }
-
     let cancelled = false;
+    let objectUrl = null;
 
-    // Revoke the previous asset's blob before starting the new fetch
-    if (activeBlobUrlRef.current) {
-      URL.revokeObjectURL(activeBlobUrlRef.current);
-      activeBlobUrlRef.current = '';
-    }
-
-    (async () => {
-      const token = await getToken();
-      if (!token) throw new Error('Login required to preview this model.');
-      const modelPath = asset.modelPreviewUrl || asset.modelUrl || `/api/marketplace/assets/${asset.id}/download?inline=1`;
-      const modelUrl = String(modelPath).startsWith('/api/')
-        ? `${API_BASE}${modelPath}`
-        : modelPath;
-
-      const res = await fetch(modelUrl, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (!res.ok) {
-        let message = `Model preview failed (${res.status})`;
-        try {
-          const payload = await res.clone().json();
-          message = payload.message || message;
-        } catch {
-          // Binary download errors are uncommon, but keep a readable fallback.
+    fetchModelData(asset.modelUrl, getToken, asset.source?.taskId || asset.tripo?.importTaskId || null)
+      .then((data) => {
+        if (cancelled) {
+          if (data?.blobUrl?.startsWith?.('blob:')) URL.revokeObjectURL(data.blobUrl);
+          return;
         }
-        throw new Error(message);
-      }
-
-      const blob = await res.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      if (cancelled) {
-        URL.revokeObjectURL(objectUrl);
-        return;
-      }
-
-      activeBlobUrlRef.current = objectUrl;
-      setPreviewState({
-        assetId: asset.id,
-        modelUrl: `${objectUrl}#${encodeURIComponent(modelFileName)}`,
-        error: '',
+        objectUrl = data?.blobUrl || null;
+        if (!objectUrl) {
+          setFailed(true);
+          return;
+        }
+        setViewerUrl(objectUrl);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.warn('[MarketplaceOwnedModelViewer] model preview failed:', err?.message || err);
+          setFailed(true);
+        }
       });
-    })().catch((err) => {
-      if (cancelled) return;
-      setPreviewState({
-        assetId: asset.id,
-        modelUrl: '',
-        error: err.message || 'Model preview failed',
-      });
-    });
 
     return () => {
       cancelled = true;
-      // Revoke via ref — correct even if asset changes before state update lands
-      if (activeBlobUrlRef.current) {
-        URL.revokeObjectURL(activeBlobUrlRef.current);
-        activeBlobUrlRef.current = '';
-      }
+      if (objectUrl?.startsWith?.('blob:')) URL.revokeObjectURL(objectUrl);
     };
-  }, [asset?.id, asset?.modelPreviewUrl, asset?.modelUrl, asset?.owned, asset?.ownerId, asset?.type, canLoadModel, modelFileName]);
+  }, [asset.id, asset.modelUrl, asset.source?.taskId, asset.tripo?.importTaskId]);
 
-  if (!canLoadModel) {
+  if (viewerUrl) {
     return (
-      <div className="aspect-video w-full relative flex items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#0a0612]">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(138,43,226,0.22),transparent_70%)]" />
-        <div className="relative z-10 flex max-w-sm flex-col items-center gap-4 px-8 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-200">
-            <ShieldCheck className="h-8 w-8" />
-          </div>
-          <p className="text-sm font-black uppercase tracking-widest text-white">3D preview locked</p>
-          <p className="text-xs font-bold leading-relaxed text-gray-400">
-            Buy this asset or open one you own to inspect the actual model.
-          </p>
-        </div>
-      </div>
+      <ThreeViewer
+        color="#00e5ff"
+        viewMode="normal"
+        lightMode="studio"
+        showGrid={false}
+        modelUrl={viewerUrl}
+        lightStrength={1}
+        lightRotation={25}
+        lightElevation={45}
+        autoSpin
+        bgColor="#050915"
+        gridColor1="#102132"
+        gridColor2="#07111d"
+      />
     );
   }
 
-  if (isLoading) {
-    return (
-      <div className="aspect-video w-full relative flex items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#0a0612]">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(0,229,255,0.16),transparent_70%)]" />
-        <div className="relative z-10 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/40 px-5 py-4 text-xs font-black uppercase tracking-widest text-cyan-100 backdrop-blur-md">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading 3D model
-        </div>
-      </div>
-    );
-  }
-
-  if (currentPreview.error) {
-    return (
-      <div className="aspect-video w-full relative flex items-center justify-center overflow-hidden rounded-2xl border border-red-400/20 bg-red-950/20 p-8">
-        <div className="flex max-w-sm flex-col items-center gap-4 text-center">
-          <AlertTriangle className="h-9 w-9 text-red-300" />
-          <p className="text-sm font-black uppercase tracking-widest text-white">Model preview failed</p>
-          <p className="text-xs font-bold leading-relaxed text-red-100/75">{currentPreview.error}</p>
-        </div>
-      </div>
-    );
-  }
+  if (failed) return fallback;
 
   return (
-    <div className="aspect-video w-full overflow-hidden rounded-2xl border border-cyan-400/15 bg-[#050915] shadow-[0_0_34px_rgba(0,229,255,0.08)]">
-      {currentPreview.modelUrl ? (
-        <ThreeViewer
-          key={currentPreview.modelUrl}
-          modelUrl={currentPreview.modelUrl}
-          viewMode="normal"
-          lightMode="studio"
-          color="#8a2be2"
-          showGrid
-          autoSpin
-          bgColor="default"
-          gridColor1="#18334a"
-          gridColor2="#0d1425"
-        />
-      ) : null}
+    <div className="flex h-full w-full items-center justify-center bg-[#050915]">
+      <Loader2 className="h-7 w-7 animate-spin text-primary" />
+    </div>
+  );
+}
+
+function MarketplaceModelPreview({ asset }) {
+  const imageFallback = (
+    <ResolvedModelThumb
+      previewUrl={resolveMarketplaceMediaUrl(asset.previewUrl) || null}
+      modelUrl={null}
+      taskId={asset.source?.taskId || asset.tripo?.importTaskId || null}
+      cacheKey={asset.id || asset.previewUrl || asset.modelPreviewUrl || asset.modelUrl || ''}
+      alt={asset.title}
+      className="h-full w-full object-contain"
+      loadingClassName="h-7 w-7 animate-spin text-primary"
+      fallback={(
+        <div className="relative flex h-full w-full items-center justify-center bg-[#0a0612]">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(0,229,255,0.14),transparent_70%)]" />
+          <div className="relative z-10 flex max-w-sm flex-col items-center gap-4 px-8 text-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-200">
+              <ShieldCheck className="h-8 w-8" />
+            </div>
+            <p className="text-sm font-black uppercase tracking-widest text-white">Preview image unavailable</p>
+            <p className="text-xs font-bold leading-relaxed text-gray-400">
+              This 3D asset can still be downloaded after purchase.
+            </p>
+          </div>
+        </div>
+      )}
+    />
+  );
+
+  return (
+    <div className="aspect-video w-full relative overflow-hidden rounded-2xl border border-cyan-400/15 bg-[#050915] shadow-[0_0_34px_rgba(0,229,255,0.08)]">
+      {asset.viewerCanAccessFile && asset.modelUrl ? (
+        <MarketplaceOwnedModelViewer key={asset.modelUrl} asset={asset} fallback={imageFallback} />
+      ) : imageFallback}
+      <div className="pointer-events-none absolute bottom-3 right-3 flex items-center gap-1.5 rounded-xl border border-cyan-400/20 bg-black/60 px-3 py-1.5 text-[9px] font-black uppercase tracking-widest text-cyan-300 backdrop-blur-md">
+        <Box className="h-3.5 w-3.5" />
+        3D Preview
+      </div>
     </div>
   );
 }
@@ -344,23 +345,24 @@ function ResolvedModelThumb({
   loadingClassName = '',
   fallback = null,
 }) {
-  const resolvedCacheKey = cacheKey || modelUrl || previewUrl || '';
+  const normalizedPreviewUrl = resolveMarketplaceMediaUrl(previewUrl);
+  const resolvedCacheKey = cacheKey || modelUrl || normalizedPreviewUrl || '';
   const [imageFailed, setImageFailed] = useState(false);
-  const [thumb, setThumb] = useState(() => previewUrl || checkThumbnailCache(resolvedCacheKey) || null);
+  const [thumb, setThumb] = useState(() => normalizedPreviewUrl || checkThumbnailCache(resolvedCacheKey) || null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     setImageFailed(false);
-    setThumb(previewUrl || checkThumbnailCache(resolvedCacheKey) || null);
+    setThumb(normalizedPreviewUrl || checkThumbnailCache(resolvedCacheKey) || null);
     setLoading(false);
-  }, [previewUrl, resolvedCacheKey]);
+  }, [normalizedPreviewUrl, resolvedCacheKey]);
 
   useEffect(() => {
     const cachedThumb = checkThumbnailCache(resolvedCacheKey) || null;
-    const shouldGenerateFromModel = Boolean(modelUrl && (imageFailed || (!previewUrl && !cachedThumb)));
+    const shouldGenerateFromModel = Boolean(modelUrl && (imageFailed || (!normalizedPreviewUrl && !cachedThumb)));
     if (!shouldGenerateFromModel) {
-      if (!imageFailed && (previewUrl || cachedThumb)) {
-        setThumb(previewUrl || cachedThumb || null);
+      if (!imageFailed && (normalizedPreviewUrl || cachedThumb)) {
+        setThumb(normalizedPreviewUrl || cachedThumb || null);
       }
       return undefined;
     }
@@ -396,7 +398,7 @@ function ResolvedModelThumb({
     return () => {
       cancelled = true;
     };
-  }, [imageFailed, modelUrl, previewUrl, resolvedCacheKey, taskId]);
+  }, [imageFailed, modelUrl, normalizedPreviewUrl, resolvedCacheKey, taskId]);
 
   if (thumb) {
     return (
@@ -406,7 +408,10 @@ function ResolvedModelThumb({
         className={className}
         loading="lazy"
         decoding="async"
-        onError={() => setImageFailed(true)}
+        onError={() => {
+          setImageFailed(true);
+          setThumb(null);
+        }}
       />
     );
   }
@@ -422,7 +427,7 @@ function AssetPreview({ asset, large = false, user = null }) {
   const TypeMeta = getTypeMeta(asset.type);
   const TypeIcon = TypeMeta.icon;
   const previewClass = large ? 'aspect-video w-full' : 'aspect-[4/3] w-full';
-  const cardPreviewUrl = asset.previewUrl || null;
+  const cardPreviewUrl = resolveMarketplaceMediaUrl(asset.previewUrl) || null;
 
   if (cardPreviewUrl && asset.type === 'image') {
     if (large) {
@@ -481,7 +486,7 @@ function AssetPreview({ asset, large = false, user = null }) {
       <div className={`${previewClass} relative overflow-hidden rounded-2xl border border-white/10 bg-white/5`}>
         <ResolvedModelThumb
           previewUrl={cardPreviewUrl}
-          modelUrl={asset.modelPreviewUrl || asset.modelUrl || null}
+          modelUrl={asset.viewerCanAccessFile ? (asset.modelPreviewUrl || asset.modelUrl || null) : null}
           taskId={asset.source?.taskId || asset.tripo?.importTaskId || null}
           cacheKey={asset.id || asset.modelPreviewUrl || asset.modelUrl || ''}
           alt={asset.title}
@@ -651,10 +656,12 @@ function AssetCard({ asset, onOpen, user = null }) {
 }
 
 function CompactAssetThumb({ asset }) {
-  if (asset?.type === 'image' && asset.previewUrl) {
+  const previewUrl = resolveMarketplaceMediaUrl(asset?.previewUrl);
+
+  if (asset?.type === 'image' && previewUrl) {
     return (
       <div className="h-10 w-10 overflow-hidden rounded-xl border border-white/10 bg-black/40">
-        <img src={asset.previewUrl} className="h-full w-full object-cover" alt="" />
+        <img src={previewUrl} className="h-full w-full object-cover" alt="" />
       </div>
     );
   }
@@ -663,8 +670,8 @@ function CompactAssetThumb({ asset }) {
     return (
       <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/40">
         <ResolvedModelThumb
-          previewUrl={asset.previewUrl || null}
-          modelUrl={asset.modelPreviewUrl || asset.modelUrl || null}
+          previewUrl={previewUrl || null}
+          modelUrl={asset.viewerCanAccessFile ? (asset.modelPreviewUrl || asset.modelUrl || null) : null}
           taskId={asset.source?.taskId || asset.tripo?.importTaskId || null}
           cacheKey={asset.id || asset.modelPreviewUrl || asset.modelUrl || ''}
           alt=""
@@ -701,12 +708,12 @@ function CompactAssetThumb({ asset }) {
 }
 
 function MarketplaceNon3dHistoryThumb({ item, historyItem, immediateThumb, thumbnailCacheKey }) {
-  const [thumb, setThumb] = useState(immediateThumb);
+  const [thumb, setThumb] = useState(() => resolveMarketplaceMediaUrl(immediateThumb));
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    const nextImmediate =
+    const rawImmediate =
       item?.previewUrl
       || historyItem?.previewThumbnail
       || getModelPreviewImageUrl(historyItem)
@@ -715,7 +722,9 @@ function MarketplaceNon3dHistoryThumb({ item, historyItem, immediateThumb, thumb
       || checkThumbnailCache(thumbnailCacheKey)
       || checkThumbnailCache(historyItem?.model_url)
       || null;
+    const nextImmediate = resolveMarketplaceMediaUrl(rawImmediate);
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setThumb(nextImmediate);
     setLoading(false);
 
@@ -765,7 +774,7 @@ function MarketplaceNon3dHistoryThumb({ item, historyItem, immediateThumb, thumb
 function MarketplaceHistoryThumb({ item, assetType }) {
   const historyItem = item?.raw || item;
   const thumbnailCacheKey = getHistoryThumbnailCacheKey(historyItem);
-  const immediateThumb =
+  const rawImmediateThumb =
     item?.previewUrl
     || historyItem?.previewThumbnail
     || getModelPreviewImageUrl(historyItem)
@@ -774,11 +783,12 @@ function MarketplaceHistoryThumb({ item, assetType }) {
     || checkThumbnailCache(thumbnailCacheKey)
     || checkThumbnailCache(historyItem?.model_url)
     || null;
+  const immediateThumb = resolveMarketplaceMediaUrl(rawImmediateThumb);
 
   if (assetType === '3d') {
     return (
       <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/40">
-        <ResolvedModelThumb
+          <ResolvedModelThumb
           previewUrl={immediateThumb}
           modelUrl={historyItem?.model_url || null}
           taskId={historyItem?.taskId || null}
@@ -800,6 +810,98 @@ function MarketplaceHistoryThumb({ item, assetType }) {
       thumbnailCacheKey={thumbnailCacheKey}
     />
   );
+}
+
+function isPublishable3dHistoryItem(item) {
+  return Boolean(
+    item?.model_url &&
+      item?.params?.type !== 'import_model' &&
+      item?.type !== 'import_model' &&
+      item?.mode !== 'upload' &&
+      item?.source !== 'upload',
+  );
+}
+
+function map3dHistoryPublishItem(item) {
+  const thumbnailCacheKey = getHistoryThumbnailCacheKey(item);
+  const sourceCollection = getPublishSourceCollection(item, '3d');
+  const previewUrl =
+    item.previewThumbnail
+    || getModelPreviewImageUrl(item)
+    || item.thumbnail
+    || item.thumbnail_url
+    || checkThumbnailCache(thumbnailCacheKey)
+    || checkThumbnailCache(item.model_url)
+    || null;
+
+  return {
+    id: item.id,
+    collection: sourceCollection,
+    sourceCollection,
+    sourceId: item.id,
+    title: item.prompt || item.params?.filename || `3D ${String(item.id || '').slice(0, 6)}`,
+    subtitle: sourceCollection === 'trellis_history' ? 'Trellis' : (item.mode || item.source || '3D'),
+    locked: item.marketplaceLocked,
+    marketplaceAssetId: item.marketplaceAssetId || null,
+    previewUrl,
+    model_url: item.model_url,
+    taskId: item.taskId || null,
+    raw: item,
+  };
+}
+
+async function load3dHistoryItems(user, token) {
+  const tripoQuery = query(
+    collection(db, 'tripo_history'),
+    where('userId', '==', user.uid),
+    orderBy('createdAt', 'desc'),
+    firestoreLimit(80),
+  );
+  const trellisQuery = query(
+    collection(db, 'trellis_history'),
+    where('userId', '==', user.uid),
+    orderBy('createdAt', 'desc'),
+    firestoreLimit(80),
+  );
+
+  const [tripoSnap, trellisSnap] = await Promise.all([
+    getDocs(tripoQuery),
+    getDocs(trellisQuery),
+  ]);
+
+  const docs = [
+    ...tripoSnap.docs.map((doc) => ({ ...doc.data(), id: doc.id, collection: 'tripo_history', sourceCollection: 'tripo_history' })),
+    ...trellisSnap.docs.map((doc) => ({ ...doc.data(), id: doc.id, collection: 'trellis_history', sourceCollection: 'trellis_history' })),
+  ];
+
+  const items = docs
+    .filter(isPublishable3dHistoryItem)
+    .sort((a, b) => {
+      const aTs = Number(a.ts || (typeof a.createdAt?.toMillis === 'function' ? a.createdAt.toMillis() : 0));
+      const bTs = Number(b.ts || (typeof b.createdAt?.toMillis === 'function' ? b.createdAt.toMillis() : 0));
+      return bTs - aTs;
+    })
+    .slice(0, 80)
+    .map(map3dHistoryPublishItem);
+
+  return Promise.all(items.map(async (item) => {
+    if (!item.locked || !item.marketplaceAssetId) return item;
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/assets/${item.marketplaceAssetId}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.status === 404) return { ...item, locked: false };
+      if (!res.ok) return item;
+      const data = await res.json();
+      const listedAsset = data.success ? data.asset : null;
+      if (!listedAsset || listedAsset.status !== 'published' || listedAsset.ownerId !== user.uid) {
+        return { ...item, locked: false };
+      }
+    } catch (err) {
+      console.warn('[PublishAssetModal] stale marketplace lock check failed:', err?.message || err);
+    }
+    return item;
+  }));
 }
 
 function MarketplaceSelect({ icon: Icon, value, onChange, options = [], label }) {
@@ -1161,7 +1263,6 @@ function ReportAssetModal({ asset, isOpen, onClose, onConfirm, busy }) {
     if (!isOpen) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setReason('');
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDetails('');
     }
   }, [isOpen]);
@@ -1261,6 +1362,7 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
   const [file, setFile] = useState(null);
   const [filePreviewUrl, setFilePreviewUrl] = useState('');
   const [glbPreviewUrl, setGlbPreviewUrl] = useState('');
+  const [glbPreviewLoading, setGlbPreviewLoading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
   const [historyItems, setHistoryItems] = useState([]);
@@ -1290,6 +1392,7 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
     setFile(null);
     setUploadResult(null);
     setGlbPreviewUrl('');
+    setGlbPreviewLoading(false);
     setDragActive(false);
     setHistoryItems([]);
     setSelectedHistoryId('');
@@ -1312,6 +1415,7 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
     setUploadResult(null);
     setFile(null);
     setGlbPreviewUrl('');
+    setGlbPreviewLoading(false);
   }, [assetType, isOpen]);
 
   // Image preview
@@ -1325,15 +1429,41 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
     return () => URL.revokeObjectURL(url);
   }, [assetType, file, isOpen]);
 
-  // GLB preview — create an object URL for the 3D viewer
+  // 3D upload preview: generate a still image instead of mounting a live viewer.
   useEffect(() => {
     if (!isOpen || assetType !== '3d' || !file) {
-      setGlbPreviewUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return ''; });
+      setGlbPreviewUrl('');
+      setGlbPreviewLoading(false);
       return undefined;
     }
-    const url = URL.createObjectURL(file);
-    setGlbPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
+
+    let cancelled = false;
+    const cacheKey = `marketplace-upload:${file.name}:${file.size}:${file.lastModified}`;
+    const cachedThumb = checkThumbnailCache(cacheKey);
+    setGlbPreviewUrl(cachedThumb || '');
+    setGlbPreviewLoading(!cachedThumb);
+
+    if (cachedThumb) {
+      return () => { cancelled = true; };
+    }
+
+    file.arrayBuffer()
+      .then((buffer) => getCachedThumbnail(
+        buffer,
+        { width: 720, height: 405, resourcePath: file.name },
+        cacheKey,
+      ))
+      .then((thumb) => {
+        if (!cancelled) setGlbPreviewUrl(thumb || '');
+      })
+      .catch((err) => {
+        if (!cancelled) console.warn('[PublishAssetModal] 3D image preview failed:', err?.message || err);
+      })
+      .finally(() => {
+        if (!cancelled) setGlbPreviewLoading(false);
+      });
+
+    return () => { cancelled = true; };
   }, [assetType, file, isOpen]);
 
   const handleDrop = useCallback((event) => {
@@ -1399,56 +1529,8 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
           .filter(Boolean);
         setHistoryItems(items);
       } else {
-        const historyQuery = query(
-          collection(db, 'tripo_history'),
-          where('userId', '==', user.uid),
-          orderBy('createdAt', 'desc'),
-          firestoreLimit(80),
-        );
-        const snap = await getDocs(historyQuery);
-        const items = snap.docs
-          .map((doc) => ({ id: doc.id, collection: 'tripo_history', ...doc.data() }))
-          .filter((item) => item.model_url)
-          .map((item) => {
-            const thumbnailCacheKey = getHistoryThumbnailCacheKey(item);
-            const previewUrl =
-              item.previewThumbnail
-              || getModelPreviewImageUrl(item)
-              || item.thumbnail
-              || item.thumbnail_url
-              || checkThumbnailCache(thumbnailCacheKey)
-              || checkThumbnailCache(item.model_url)
-              || null;
-
-            return {
-              id: item.id,
-              collection: 'tripo_history',
-              sourceCollection: 'tripo_history',
-              sourceId: item.id,
-              title: item.prompt || item.params?.filename || `3D ${item.id.slice(0, 6)}`,
-              subtitle: item.mode || item.source || '3D',
-              locked: item.marketplaceLocked,
-              marketplaceAssetId: item.marketplaceAssetId || null,
-              previewUrl,
-              model_url: item.model_url,
-              taskId: item.taskId || null,
-              raw: item,
-            };
-          });
-        const reconciledItems = await Promise.all(items.map(async (item) => {
-          if (!item.locked || !item.marketplaceAssetId) return item;
-          try {
-            const assetSnap = await getDoc(firestoreDoc(db, 'marketplace_assets', item.marketplaceAssetId));
-            const listedAsset = assetSnap.exists() ? assetSnap.data() : null;
-            if (!listedAsset || listedAsset.status !== 'published' || listedAsset.ownerId !== user.uid) {
-              return { ...item, locked: false };
-            }
-          } catch (err) {
-            console.warn('[PublishAssetModal] stale marketplace lock check failed:', err?.message || err);
-          }
-          return item;
-        }));
-        setHistoryItems(reconciledItems);
+        const items = await load3dHistoryItems(user, token);
+        setHistoryItems(items);
       }
     } catch (err) {
       toast.error(err.message || 'Failed to load history');
@@ -1503,7 +1585,7 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
         ...(sourceMode === 'upload'
           ? { upload: activeUpload }
           : {
-              sourceCollection: selectedHistory.sourceCollection || selectedHistory.collection,
+              sourceCollection: getPublishSourceCollection(selectedHistory, assetType),
               sourceId: selectedHistory.sourceId || selectedHistory.id,
             }),
       };
@@ -1661,21 +1743,15 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
                         )}
 
                         {/* GLB 3D preview */}
-                        {assetType === '3d' && glbPreviewUrl && (
+                        {assetType === '3d' && (glbPreviewUrl || glbPreviewLoading) && (
                           <>
-                            <div className="absolute inset-2 overflow-hidden rounded-[1.35rem] pointer-events-none">
-                              <ThreeViewer
-                                key={glbPreviewUrl}
-                                modelUrl={glbPreviewUrl}
-                                viewMode="normal"
-                                lightMode="studio"
-                                color="#8a2be2"
-                                autoSpin
-                                bgColor="default"
-                                showGrid
-                                gridColor1="#18334a"
-                                gridColor2="#0d1425"
-                              />
+                            <div className="absolute inset-2 flex items-center justify-center overflow-hidden rounded-[1.35rem] bg-black/45 pointer-events-none">
+                              {glbPreviewUrl ? (
+                                <img src={glbPreviewUrl} alt="" className="h-full w-full object-contain" />
+                              ) : (
+                                <Loader2 className="h-7 w-7 animate-spin text-primary" />
+                              )}
+                              <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
                             </div>
                             <div className="marketplace-modal-ui absolute left-4 top-4 z-10 rounded-xl border border-white/10 bg-black/65 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-white backdrop-blur-md">
                               3D Preview
@@ -1687,7 +1763,7 @@ function PublishAssetModal({ isOpen, onClose, onPublished, user, openAuth }) {
                         )}
 
                         {/* Default state (no preview) */}
-                        {!(assetType === 'image' && filePreviewUrl) && !(assetType === '3d' && glbPreviewUrl) && (
+                        {!(assetType === 'image' && filePreviewUrl) && !(assetType === '3d' && (glbPreviewUrl || glbPreviewLoading)) && (
                           <>
                             <div className={`flex h-14 w-14 items-center justify-center rounded-2xl transition-colors ${
                               dragActive ? 'bg-primary/30 text-primary' : 'bg-primary/20 text-primary'

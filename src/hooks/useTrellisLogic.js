@@ -2,44 +2,84 @@
 import {
   defaultParams,
   fetchGlbAsBlob,
-  applyStylePrefix,
   saveHistoryToFirestore,
-  loadHistoryPageFromFirestore,
 } from '../ai_components/trellis/utils';
-import { TRELLIS_ENHANCE_PROMPT, TRELLIS_SIMPLIFY_PROMPT } from '../ai_components/trellis/Constants';
+import {
+  TRELLIS_ENHANCE_PROMPT,
+  TRELLIS_SIMPLIFY_PROMPT,
+} from '../ai_components/trellis/trellisPromptInstructions';
+import {
+  TRELLIS_PROMPT_MAX_LENGTH,
+  buildTrellisPrompt,
+  clampTrellisParams,
+  getTrellisPromptValidationMessage,
+  normalizeTrellisPrompt,
+  resolveTrellisSeed,
+} from '../ai_components/trellis/trellisContract';
 import { API_BASE } from '../api/client';
+import { useJobs } from '../context/JobsContext';
+import {
+  TRELLIS_PROGRESS_START,
+  clampTrellisProgress,
+  startTrellisProgressTimer,
+} from './trellisProgress.js';
+
+export { getTrellisForcedProgress, startTrellisProgressTimer } from './trellisProgress.js';
+
+function createTrellisJobId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return `trellis_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function normalizeTrellisTaskId(data) {
+  const raw = data?.taskId ?? data?.task_id ?? data?.trellisTaskId ?? data?.id ?? null;
+  const taskId = String(raw || '').trim();
+  return taskId || null;
+}
 
 // Strip AI response artifacts (Negative prompt:, Prompt:, labels, etc.)
 function sanitizeTrellisPrompt(raw) {
-  let t = (raw || '').trim()
+  const cleaned = (raw || '').trim()
     .replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/i, '').trim()
     .replace(/\bnegative[\s_-]?prompt\s*:.*$/is, '').trim()
     .replace(/^(?:(?:enhanced|simplified|optimized|final)\s+)?(?:prompt|output|result)\s*:\s*/i, '').trim()
     .replace(/\n\s*(?:note|notes|tip|warning|caution)\s*:.*$/is, '').trim();
-  return t;
+  const normalized = normalizeTrellisPrompt(cleaned);
+  if (normalized.length <= TRELLIS_PROMPT_MAX_LENGTH) return normalized;
+  const clipped = normalized.slice(0, TRELLIS_PROMPT_MAX_LENGTH).replace(/\s+\S*$/, '').trim();
+  return clipped || normalized.slice(0, TRELLIS_PROMPT_MAX_LENGTH).trim();
 }
 export function useTrellisLogic(userId, getIdToken) {
   const [prompt, setPrompt] = useState("");
   const [genStatus, setGenStatus] = useState("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [modelUrl, setModelUrl] = useState(null);
+  const [trellisProgress, setTrellisProgress] = useState(0);
   const [params, setParams] = useState(defaultParams);
   const [selectedStyle, setSelectedStyle] = useState("nostyle");
   const [enhancing, setEnhancing] = useState(false);
   const [enhanceError, setEnhanceError] = useState(null);
   const [history, setHistory] = useState([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoading] = useState(false);
   const [activeItem, setActiveItem] = useState(null);
   
   const abortRef = useRef(null);
-   const prevUrlRef = useRef(null);
+  const activeJobIdRef = useRef(null);
+  const {
+    addJob,
+    updateJob,
+    markJobDoneAndSeen,
+    markJobError,
+    registerCancelHandler,
+    unregisterCancelHandler,
+  } = useJobs();
  
    // Custom Preset Persistence
    const [customPreset, setCustomPreset] = useState(() => {
      try {
        const saved = localStorage.getItem('trellis_custom_preset');
        return saved ? JSON.parse(saved) : null;
-     } catch (e) {
+     } catch {
        return null;
      }
    });
@@ -67,67 +107,127 @@ export function useTrellisLogic(userId, getIdToken) {
 
   const handleGenerate = async () => {
     if (genStatus === "pending" || !prompt.trim()) return;
+    const promptValidationMessage = getTrellisPromptValidationMessage(prompt, selectedStyle);
+    if (promptValidationMessage) {
+      setErrorMsg(promptValidationMessage);
+      setGenStatus("failed");
+      setTrellisProgress(0);
+      return;
+    }
     setGenStatus("pending");
     setErrorMsg("");
+    setTrellisProgress(TRELLIS_PROGRESS_START);
     
     const controller = new AbortController();
     abortRef.current = controller;
+    const trellisJobId = createTrellisJobId();
+    activeJobIdRef.current = trellisJobId;
+    const now = Date.now();
+    const jobTitle = prompt.trim().slice(0, 72) || "Trellis model";
+    const publishProgress = (nextProgress) => {
+      const progress = clampTrellisProgress(nextProgress);
+      setTrellisProgress(progress);
+      updateJob(trellisJobId, { progress, status: "running", updatedAt: Date.now() });
+    };
+    let stopProgress = () => {};
+
+    addJob({
+      id: trellisJobId,
+      jobId: trellisJobId,
+      kind: "trellis",
+      panelType: "trellis",
+      title: jobTitle,
+      status: "running",
+      progress: TRELLIS_PROGRESS_START,
+      createdAt: now,
+      updatedAt: now,
+      errorMessage: null,
+      completedAt: null,
+      seenAt: null,
+    });
+    registerCancelHandler(trellisJobId, () => controller.abort());
+    stopProgress = startTrellisProgressTimer(publishProgress);
 
     try {
       const headers = await authHeaders();
-      const resolvedSeed = params.randomSeed
-        ? Math.floor(Math.random() * 2147483647)
-        : Math.max(0, Math.floor(Number(params.seed) || 0));
+      const resolvedSeed = resolveTrellisSeed(params);
+      const finalPrompt = buildTrellisPrompt(prompt, selectedStyle);
+      const finalParams = clampTrellisParams({
+        ...params,
+        seed: resolvedSeed,
+      });
 
       const res = await fetch(`${API_BASE}/api/trellis`, {
         method: "POST", 
         headers, 
         signal: controller.signal,
         body: JSON.stringify({
-          prompt: applyStylePrefix(prompt.trim(), selectedStyle),
-          ...params,
-          seed: resolvedSeed,
+          prompt: finalPrompt,
+          ...finalParams,
+          jobId: trellisJobId,
         }),
       });
 
-      const data = await res.json();
-      if (!data.success) throw new Error(data.message || "Generation failed");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.message || "Generation failed");
+      if (!data.glb_url) throw new Error("Generation succeeded, but no model URL was returned");
 
+      publishProgress(96);
       const blobUrl = await fetchGlbAsBlob(data.glb_url, getIdToken);
       setModelUrl(blobUrl);
+      publishProgress(100);
       setGenStatus("succeeded");
 
       // Save to history
+      const taskId = normalizeTrellisTaskId(data);
       const itemData = {
         prompt: prompt.trim(),
         status: "succeeded",
         model_url: data.glb_url,
-        taskId: data.taskId, // Store the task source for future refresh/cleanup
-        params: { ...params, seed: resolvedSeed },
+        params: finalParams,
         style: selectedStyle,
         ts: Date.now()
       };
+      if (taskId) itemData.taskId = taskId;
       
-      const { docId } = await saveHistoryToFirestore(userId, itemData);
+      let docId = taskId || `trellis_${itemData.ts}`;
+      try {
+        const saved = await saveHistoryToFirestore(userId, itemData);
+        docId = saved?.docId || docId;
+      } catch (historyError) {
+        console.warn("[useTrellisLogic] History save failed after successful generation:", historyError);
+      }
+
       const newItem = { id: docId, ...itemData, createdAt: { toDate: () => new Date() } };
       setHistory(prev => [newItem, ...prev]);
       setActiveItem(newItem);
+      markJobDoneAndSeen(trellisJobId, {
+        progress: 100,
+        taskId: taskId || docId,
+        modelUrl: data.glb_url,
+        title: jobTitle,
+      });
 
       // Acknowledge task to stop background recovery polling
-      if (data.taskId) {
-        fetch(`${API_BASE}/api/tripo/task/${data.taskId}/ack`, {
+      if (taskId && !taskId.startsWith("trellis_")) {
+        fetch(`${API_BASE}/api/tripo/task/${taskId}/ack`, {
           method: "POST",
           headers
-        }).catch(e => console.warn(`[useTrellisLogic] ACK failed for task ${data.taskId}:`, e.message));
+        }).catch(e => console.warn(`[useTrellisLogic] ACK failed for task ${taskId}:`, e.message));
       }
 
     } catch (err) {
-      if (err.name !== "AbortError") {
-        setErrorMsg(err.message);
-        setGenStatus("failed");
-      }
+      const message = err.name === "AbortError"
+        ? "Generation cancelled."
+        : (err.message || "Generation failed");
+      setErrorMsg(message);
+      setGenStatus("failed");
+      markJobError(trellisJobId, message);
     } finally {
+      stopProgress();
+      unregisterCancelHandler(trellisJobId);
       abortRef.current = null;
+      activeJobIdRef.current = null;
     }
   };
 
@@ -156,7 +256,7 @@ export function useTrellisLogic(userId, getIdToken) {
       });
       if (!res.ok) {
         let errMsg = `HTTP ${res.status}`;
-        try { const j = await res.json(); errMsg = j.message || errMsg; } catch {}
+        try { const j = await res.json(); errMsg = j.message || errMsg; } catch { /* keep fallback HTTP error */ }
         throw new Error(errMsg);
       }
       const json = await res.json();
@@ -205,7 +305,7 @@ export function useTrellisLogic(userId, getIdToken) {
       });
       if (!res.ok) {
         let errMsg = `HTTP ${res.status}`;
-        try { const j = await res.json(); errMsg = j.message || errMsg; } catch {}
+        try { const j = await res.json(); errMsg = j.message || errMsg; } catch { /* keep fallback HTTP error */ }
         throw new Error(errMsg);
       }
       const json = await res.json();
@@ -225,6 +325,7 @@ export function useTrellisLogic(userId, getIdToken) {
     genStatus, setGenStatus,
     errorMsg, setErrorMsg,
     modelUrl, setModelUrl,
+    trellisProgress,
     params, setParams,
     selectedStyle, setSelectedStyle,
     enhancing, setEnhancing,

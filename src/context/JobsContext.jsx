@@ -98,8 +98,8 @@ export function JobsProvider({ children }) {
     } : job))));
   }, []);
 
-  // Ha a user már a panelen volt és "élőben" látta a generálást, azonnal látottnak jelöljük.
-  // Ez megakadályozza, hogy a widget feleslegesen megjelenítse az értesítést.
+  // If the user watched the generation in the active panel, mark it seen immediately.
+  // This prevents the widget from showing a redundant completion notification.
   const markJobDoneAndSeen = useCallback((id, patch = {}) => {
     const now = Date.now();
     setJobs((prev) => normalizeJobs(prev.map((job) => (job.id === id ? {
@@ -154,7 +154,7 @@ export function JobsProvider({ children }) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         }).catch(() => {});
-      } else if (token && job?.panelType === 'image') {
+      } else if (token && (job?.panelType === 'image' || job?.panelType === 'trellis')) {
         fetch(`${API_BASE}/api/cancel-job`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -190,7 +190,7 @@ export function JobsProvider({ children }) {
         const next = prev.map((job) => {
           if (job.status !== 'running' && job.status !== 'queued') return job;
           
-          // Modellvagy Trellis generálásnál 30 perc, minden másnál 10 perc
+          // 3D and Trellis jobs can run longer; other jobs time out sooner.
           const timeout = (job.panelType === 'threed' || job.panelType === 'trellis' || job.panelType === 'tripo' || job.panelType === 'meshy') ? 1800000 : 600000;
           const lastUpdate = job.updatedAt || job.createdAt || 0;
           
@@ -199,7 +199,7 @@ export function JobsProvider({ children }) {
             return {
               ...job,
               status: 'error',
-              errorMessage: 'Időtúllépés (Beragadt folyamat)',
+              errorMessage: 'Timed out (stalled task)',
               completedAt: now,
               updatedAt: now
             };
@@ -231,6 +231,7 @@ export function JobsProvider({ children }) {
   return <JobsContext.Provider value={value}>{children}</JobsContext.Provider>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useJobs() {
   const ctx = useContext(JobsContext);
   if (!ctx) throw new Error('useJobs must be used within JobsProvider');
