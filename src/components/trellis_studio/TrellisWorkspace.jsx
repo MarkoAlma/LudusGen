@@ -107,7 +107,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
   }), [camP]);
 
   return (
-    <div data-viewer-popover-root className="relative h-full flex flex-col bg-[#0a0a0f] overflow-hidden">
+    <div data-viewer-popover-root className="trellis-mobile-viewport relative h-full flex flex-col bg-[#0a0a0f] overflow-hidden">
 
       {/* ── TOP HUD ── */}
       <div className="border-b border-white/5 bg-[#0a0a0f]/80 backdrop-blur-2xl z-40 relative">
@@ -135,9 +135,9 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
             data-trellis-top-hud
             className="h-auto min-h-14 flex items-center justify-between px-2 sm:px-6 overflow-x-auto overflow-y-hidden md:overflow-visible md:overflow-x-visible md:overflow-y-visible gap-2 max-[650px]:px-3 max-[650px]:pb-3 max-[650px]:pt-1 max-[650px]:flex-col max-[650px]:items-stretch max-[650px]:justify-start max-[650px]:overflow-visible max-[380px]:overflow-visible max-[380px]:px-2 max-[380px]:py-2"
           >
-            <div className="flex min-w-max flex-shrink-0 items-center gap-1 sm:gap-2 py-2 max-[650px]:min-w-0 max-[650px]:w-full max-[650px]:flex-col max-[650px]:items-stretch max-[650px]:gap-2 max-[650px]:py-0 max-[380px]:min-w-0 max-[380px]:w-full max-[380px]:flex-col max-[380px]:items-stretch max-[380px]:gap-2">
+            <div className="trellis-view-controls flex min-w-max flex-shrink-0 items-center gap-1 sm:gap-2 py-2 max-[650px]:min-w-0 max-[650px]:w-full max-[650px]:flex-col max-[650px]:items-stretch max-[650px]:gap-2 max-[650px]:py-0 max-[380px]:min-w-0 max-[380px]:w-full max-[380px]:flex-col max-[380px]:items-stretch max-[380px]:gap-2">
               <span className="hidden sm:inline text-[10px] font-black text-white/20 uppercase tracking-[0.2em] mr-2 lg:mr-4 italic">View Orbit</span>
-              <div className="flex items-center gap-1 sm:gap-2 max-[650px]:grid max-[650px]:grid-cols-2 max-[650px]:gap-2 max-[380px]:grid max-[380px]:grid-cols-2 max-[380px]:gap-2">
+              <div className="trellis-view-mode-grid flex items-center gap-1 sm:gap-2 max-[650px]:grid max-[650px]:grid-cols-2 max-[650px]:gap-2 max-[380px]:grid max-[380px]:grid-cols-2 max-[380px]:gap-2">
                 {VIEW_MODES.map(v => (
                   <Tooltip key={v.id} text={v.tip} side="bottom">
                     <button
@@ -151,7 +151,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
                 ))}
               </div>
               {modelUrl && (
-                <div className="flex justify-center max-[650px]:pt-0.5 max-[380px]:pt-0.5">
+                <div className="trellis-wire-control-row flex justify-center max-[650px]:pt-0.5 max-[380px]:pt-0.5">
                   <WireframeControl
                     active={wireOv}
                     onToggle={() => setWireOv(!wireOv)}
@@ -165,7 +165,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
               )}
             </div>
 
-            <div className="flex min-w-max flex-shrink-0 items-center gap-2 sm:gap-4 py-2 max-[650px]:min-w-0 max-[650px]:w-full max-[650px]:justify-center max-[650px]:border-t max-[650px]:border-white/5 max-[650px]:pt-2 max-[650px]:pb-0 max-[380px]:min-w-0 max-[380px]:w-full max-[380px]:justify-center max-[380px]:border-t max-[380px]:border-white/5 max-[380px]:pt-2 max-[380px]:pb-0">
+            <div className="trellis-viewer-actions flex min-w-max flex-shrink-0 items-center gap-2 sm:gap-4 py-2 max-[650px]:min-w-0 max-[650px]:w-full max-[650px]:justify-center max-[650px]:border-t max-[650px]:border-white/5 max-[650px]:pt-2 max-[650px]:pb-0 max-[380px]:min-w-0 max-[380px]:w-full max-[380px]:justify-center max-[380px]:border-t max-[380px]:border-white/5 max-[380px]:pt-2 max-[380px]:pb-0">
               <BgColorPicker value={bgColor} onChange={setBgColor} />
               <div className="w-px h-5 bg-white/5 max-[380px]:hidden" />
               <LightingControls
@@ -313,6 +313,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
             <Suspense fallback={null}>
               <ThreeViewer
                 modelUrl={modelUrl}
+                mobileGestureControls={true}
                 viewMode={viewMode}
                 lightMode={lightMode}
                 showGrid={showGrid}
@@ -338,7 +339,7 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
         )}
 
         {/* ── BOTTOM HUD ── */}
-        <div className="absolute inset-x-2 bottom-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] sm:bottom-8 flex items-center justify-center gap-3 z-40">
+        <div className="trellis-bottom-hud absolute inset-x-2 bottom-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] sm:bottom-8 flex items-center justify-center gap-3 z-40">
           <div className="max-w-full overflow-x-auto bg-[#0a0a0f]/60 backdrop-blur-3xl px-2 sm:px-4 py-2.5 rounded-2xl border border-white/5 flex items-center gap-2 sm:gap-5 shadow-2xl">
             <div className="flex items-center gap-2 pr-4 border-r border-white/5">
               <IconBtn icon={<RotateCcw className="w-4 h-4" />} tip="Reset Camera" onClick={() => camP("reset")} />
@@ -360,13 +361,13 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
 
             <div className="w-px h-5 bg-white/5 mx-1" />
 
-            <Motion.button
-              whileHover={{ scale: 1.05, backgroundColor: 'rgba(255,255,255,0.1)' }}
-              whileTap={{ scale: 0.95 }}
-              onClick={onDownload}
-              disabled={!modelUrl}
-              className="flex items-center gap-2.5 px-3 sm:px-5 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-widest shadow-xl disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap"
-            >
+              <Motion.button
+                whileHover={{ scale: 1.05, backgroundColor: 'rgba(255,255,255,0.1)' }}
+                whileTap={{ scale: 0.95 }}
+                onClick={onDownload}
+                disabled={!modelUrl}
+                className="trellis-export-btn flex items-center gap-2.5 px-3 sm:px-5 py-2 rounded-xl bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-widest shadow-xl disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap"
+              >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Production Export</span>
             </Motion.button>

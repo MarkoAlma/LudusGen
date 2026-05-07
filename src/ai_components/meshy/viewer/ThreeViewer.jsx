@@ -20,6 +20,40 @@ const PAINT_SURFACE_MAX_SIZE = 1024;
 const PAINT_TEXTURE_UPLOAD_INTERVAL_MS = 32;
 const MAX_PAINT_DECALS = 700;
 
+function getTouchGestureSnapshot(points) {
+  const touches = Array.from(points.values());
+  if (!touches.length) return null;
+
+  const centerX = touches.reduce((sum, point) => sum + point.x, 0) / touches.length;
+  const centerY = touches.reduce((sum, point) => sum + point.y, 0) / touches.length;
+  const distance = touches.length >= 2
+    ? Math.hypot(touches[0].x - touches[1].x, touches[0].y - touches[1].y)
+    : 0;
+
+  return {
+    count: touches.length,
+    centerX,
+    centerY,
+    distance,
+  };
+}
+
+function applyScreenPanToCamera(state, dx, dy, multiplier = 1) {
+  if (!state?.cam || !state?.camTarget) return;
+
+  const spd = state.cam.radius * 0.0018 * multiplier;
+  const { theta, phi } = state.cam;
+  const rightX = Math.cos(theta);
+  const rightZ = -Math.sin(theta);
+  const upX = -Math.cos(phi) * Math.sin(theta);
+  const upY = Math.sin(phi);
+  const upZ = -Math.cos(phi) * Math.cos(theta);
+
+  state.camTarget.panX -= dx * spd * rightX + dy * spd * upX;
+  state.camTarget.panY -= dy * spd * upY;
+  state.camTarget.panZ = (state.camTarget.panZ ?? 0) - dx * spd * rightZ - dy * spd * upZ;
+}
+
 function getImageSize(image) {
   return {
     width: image?.naturalWidth || image?.videoWidth || image?.width || 0,
@@ -617,6 +651,7 @@ const ThreeViewer = memo(forwardRef(({
   gridColor2 = '#111128',
   segmentHighlight = false,
   segmentEdgeColor = 0x00ff88,
+  mobileGestureControls = false,
   // 3D Paint Props
   paintMode = false,
   paintColor = '#ffffff',
@@ -628,6 +663,8 @@ const ThreeViewer = memo(forwardRef(({
   const mountRef = useRef(null);
   const S = useRef(null);
   const segmentTimerRef = useRef(null);
+  const touchPointersRef = useRef(new Map());
+  const touchGestureRef = useRef(null);
   const [internalModelLoading, setInternalModelLoading] = useState(false);
   const [viewerReadyTick, setViewerReadyTick] = useState(0);
 
@@ -1130,6 +1167,40 @@ const ThreeViewer = memo(forwardRef(({
 
 
   const onPointerDown = useCallback((e) => {
+    if (mobileGestureControls && e.pointerType === 'touch') {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Pointer capture can fail if the browser cancels the gesture mid-flight.
+      }
+      touchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (touchPointersRef.current.size >= 2) {
+        e.preventDefault();
+        e.stopPropagation();
+        const snapshot = getTouchGestureSnapshot(touchPointersRef.current);
+        touchGestureRef.current = snapshot
+          ? { ...snapshot, mode: snapshot.count >= 3 ? 'touch-pan' : 'touch-pinch' }
+          : null;
+
+        if (S.current) {
+          S.current.drag = {
+            ...S.current.drag,
+            active: false,
+            mode: touchGestureRef.current?.mode || 'touch-pinch',
+            pointerId: null,
+            x: e.clientX,
+            y: e.clientY,
+          };
+          if (S.current.autoSpin) {
+            S.current.autoSpin = false;
+            if (onSpinStop) onSpinStop();
+          }
+        }
+        return;
+      }
+    }
+
     e.preventDefault();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -1156,7 +1227,7 @@ const ThreeViewer = memo(forwardRef(({
       S.current._currentPaintDecals = [];
       _doPaint(e);
     }
-  }, [onSpinStop]);
+  }, [mobileGestureControls, onSpinStop]);
 
   // ── PRE-RENDERED BRUSH STAMP (cached offscreen canvas) ──────────────
   // Instead of calling createRadialGradient() per stamp (50+ times per
@@ -1446,6 +1517,45 @@ const ThreeViewer = memo(forwardRef(({
   }, [_flushPaint]);
 
   const onPointerMove = useCallback((e) => {
+    if (mobileGestureControls && e.pointerType === 'touch' && touchPointersRef.current.has(e.pointerId)) {
+      touchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (touchPointersRef.current.size >= 2) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!S.current) return;
+
+        const next = getTouchGestureSnapshot(touchPointersRef.current);
+        if (!next) return;
+        const prev = touchGestureRef.current || next;
+        const mode = next.count >= 3 ? 'touch-pan' : 'touch-pinch';
+        const dx = next.centerX - (prev.centerX ?? next.centerX);
+        const dy = next.centerY - (prev.centerY ?? next.centerY);
+
+        if (mode === 'touch-pan') {
+          applyScreenPanToCamera(S.current, dx, dy, 1.35);
+        } else {
+          const pinchDelta = (prev.distance || next.distance) - next.distance;
+          if (Math.abs(pinchDelta) > 1) {
+            applyExponentialZoom(S.current.camTarget, pinchDelta, 0.5, 30);
+          }
+          if (Math.hypot(dx, dy) > 1) {
+            applyScreenPanToCamera(S.current, dx, dy, 0.45);
+          }
+        }
+
+        touchGestureRef.current = { ...next, mode };
+        S.current.drag.active = false;
+        S.current.drag.pointerId = null;
+        if (S.current.autoSpin) {
+          S.current.autoSpin = false;
+          if (onSpinStop) onSpinStop();
+        }
+        S.current.markDirty?.();
+        return;
+      }
+    }
+
     if (!S.current) return;
     const { drag } = S.current;
     if (drag.pointerId != null && e.pointerId !== drag.pointerId) return;
@@ -1486,9 +1596,21 @@ const ThreeViewer = memo(forwardRef(({
       camTarget.phi = Math.max(0.05, Math.min(Math.PI - 0.05, camTarget.phi - dy * 0.007));
     }
     S.current.markDirty?.();
-  }, []);
+  }, [mobileGestureControls, onSpinStop]);
 
   const onPointerEnd = useCallback((e) => {
+    const hadTrackedTouch =
+      mobileGestureControls &&
+      e?.pointerType === 'touch' &&
+      touchPointersRef.current.delete(e.pointerId);
+
+    if (hadTrackedTouch) {
+      const snapshot = getTouchGestureSnapshot(touchPointersRef.current);
+      touchGestureRef.current = snapshot && snapshot.count >= 2
+        ? { ...snapshot, mode: snapshot.count >= 3 ? 'touch-pan' : 'touch-pinch' }
+        : null;
+    }
+
     if (!S.current) return;
     const pointerId = S.current.drag?.pointerId;
     if (pointerId != null && e?.pointerId != null && e.pointerId !== pointerId) return;
@@ -1517,7 +1639,7 @@ const ThreeViewer = memo(forwardRef(({
     S.current.drag.pointerId = null;
     S.current._lastPaintUV = null;
     S.current.markDirty?.();
-  }, []);
+  }, [mobileGestureControls]);
 
   const onDoubleClick = useCallback((e) => {
     if (!S.current || !mountRef.current) return;
