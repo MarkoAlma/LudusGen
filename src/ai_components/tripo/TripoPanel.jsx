@@ -31,8 +31,11 @@ import {
   PaintBucket,
   Boxes,
   PersonStanding,
+  SlidersHorizontal,
   Wand2,
   Activity,
+  ChevronDown,
+  ChevronUp,
   PanelLeftClose,
   PanelRightClose,
   PanelLeftOpen,
@@ -49,6 +52,7 @@ import { VIEW_MODES } from "../trellis/Constants";
 import { WireframeControl } from "../trellis/WireframeControl";
 import { RigControl } from "../trellis/RigControl";
 import { BgColorPicker } from "../trellis/BgColorPicker";
+import { useCompactHudCollapse } from "../shared/useCompactHudCollapse";
 import ConfirmModal from "../trellis/ConfirmModal";
 import {
   getAnimById,
@@ -448,6 +452,34 @@ const CSS = `
   .tp-mobile-top-hud > div,
   .tp-compact-bottom-hud > div {
     flex-wrap:nowrap !important;
+  }
+  .tp-top-hud-stage {
+    width:100%;
+    height:100%;
+    min-width:0;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    align-items:center;
+    gap:12px;
+  }
+  .tp-top-hud-left {
+    grid-column:1;
+    justify-self:start;
+    min-width:0;
+  }
+  .tp-top-hud-views {
+    grid-column:2;
+    justify-self:center;
+  }
+  .tp-top-hud-actions {
+    grid-column:3;
+    justify-self:end;
+  }
+  .tp-mobile-view-toggles {
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex-shrink:0;
   }
   .tp-side-shell { position:relative; isolation:isolate; display:flex; flex-direction:row; background:linear-gradient(180deg,rgba(4,3,10,0.985),rgba(5,7,14,0.995)); border-right:1px solid rgba(255,255,255,0.08); box-shadow:18px 0 44px rgba(0,0,0,0.34); }
   .tp-side-shell::before { content:''; position:absolute; inset:0; pointer-events:none; z-index:-1; background:linear-gradient(180deg,rgba(3,0,10,0.92),rgba(3,7,18,0.88)); opacity:0.18; }
@@ -1595,90 +1627,121 @@ const CSS = `
     box-shadow:none !important;
   }
   .tp-generation-dock {
-    padding:12px 14px 14px !important;
-    border-top:1px solid rgba(255,255,255,0.07) !important;
-    background:linear-gradient(180deg,rgba(3,7,18,0.04),rgba(3,0,10,0.46)) !important;
-    box-shadow:0 -18px 42px rgba(0,229,255,0.06) !important;
+    padding:16px 18px 18px !important;
+    border-top:1px solid rgba(255,255,255,0.05) !important;
+    background:rgba(255,255,255,0.02) !important;
+    box-shadow:0 -20px 40px rgba(0,0,0,0.30) !important;
+    backdrop-filter:blur(24px) !important;
   }
   .tp-generation-card {
-    border:none !important;
-    border-radius:22px !important;
-    background:
-      radial-gradient(120% 140% at 0% 0%, rgba(138,43,226,0.12), transparent 58%),
-      radial-gradient(120% 140% at 100% 100%, rgba(0,229,255,0.10), transparent 60%),
-      linear-gradient(180deg, rgba(8,10,18,0.62), rgba(6,8,14,0.42)) !important;
-    box-shadow:0 16px 38px rgba(0,0,0,0.26),0 0 26px rgba(138,43,226,0.10) !important;
-    overflow:hidden !important;
+    position:relative !important;
+    gap:14px !important;
+    padding:0 !important;
+    border:0 !important;
+    border-radius:0 !important;
+    background:transparent !important;
+    box-shadow:none !important;
+    overflow:visible !important;
   }
-  .tp-generation-card > div:first-child {
+  .tp-generation-card .tp-asset-name-field {
+    position:relative !important;
+    padding:0 !important;
+    border:0 !important;
+    border-radius:0 !important;
+    background:transparent !important;
+    box-shadow:none !important;
+    overflow:visible !important;
+  }
+  .tp-generation-card .tp-asset-name-field::before {
     display:none !important;
   }
+  .tp-generation-card .tp-asset-name-row {
+    gap:12px !important;
+  }
+  .tp-generation-card .tp-asset-name-rule {
+    height:1px !important;
+    background:linear-gradient(90deg, color-mix(in srgb, var(--tp-mode-a) 38%, white 14%), rgba(255,255,255,0.08) 52%, transparent 100%) !important;
+    opacity:0.88 !important;
+  }
   .tp-generation-card .tp-asset-name-label {
-    color:rgba(139,220,255,0.95) !important;
-    font-size:10px !important;
+    color:rgba(148,163,184,0.76) !important;
+    font-size:9px !important;
     font-weight:950 !important;
-    letter-spacing:0.24em !important;
-    text-shadow:0 0 14px rgba(0,229,255,0.26) !important;
+    font-style:italic !important;
+    letter-spacing:0.28em !important;
+    text-shadow:none !important;
   }
   .tp-generation-card .tp-asset-name-input {
-    height:56px !important;
-    border-radius:18px !important;
-    border:none !important;
-    background:linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03)) !important;
-    box-shadow:
-      inset 0 0 0 1px rgba(255,255,255,0.07),
-      inset 0 -1px 0 rgba(139,220,255,0.30),
-      0 12px 24px rgba(0,0,0,0.22) !important;
-    padding:0 20px !important;
+    height:50px !important;
+    border:1px solid rgba(255,255,255,0.07) !important;
+    border-radius:16px !important;
+    background:rgba(12,12,16,0.46) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.035) !important;
+    padding:0 16px !important;
     color:#f8fafc !important;
     font-size:14px !important;
-    font-weight:900 !important;
-    letter-spacing:0.02em !important;
+    font-weight:850 !important;
+    letter-spacing:0 !important;
   }
   .tp-generation-card .tp-asset-name-input::placeholder {
-    color:rgba(203,213,225,0.46) !important;
+    color:rgba(203,213,225,0.38) !important;
   }
   .tp-generation-card .tp-asset-name-input:focus {
-    border:none !important;
-    background:linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)) !important;
-    box-shadow:
-      inset 0 0 0 1px rgba(255,255,255,0.10),
-      inset 0 -2px 0 rgba(0,229,255,0.52),
-      0 0 0 3px rgba(0,229,255,0.11),
-      0 16px 30px rgba(0,0,0,0.24) !important;
+    border-color:color-mix(in srgb, var(--tp-mode-a) 34%, rgba(255,255,255,0.18)) !important;
+    background:rgba(18,18,24,0.58) !important;
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--tp-mode-a) 12%, transparent), inset 0 1px 0 rgba(255,255,255,0.05) !important;
   }
   .tp-generation-card .tp-gen-btn {
+    position:relative !important;
     min-height:58px !important;
-    border-radius:18px !important;
-    border:none !important;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,0.10),0 12px 24px rgba(0,0,0,0.24) !important;
-    background:linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)) !important;
-    color:#dbeafe !important;
-    transition:transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease !important;
+    border:1px solid rgba(255,255,255,0.08) !important;
+    border-radius:19px !important;
+    overflow:hidden !important;
+    background:#27272a !important;
+    box-shadow:none !important;
+    color:rgba(212,212,216,0.64) !important;
+    transition:transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease, opacity 0.18s ease !important;
+  }
+  .tp-generation-card .tp-gen-btn::before {
+    content:'' !important;
+    position:absolute !important;
+    inset:0 !important;
+    background:linear-gradient(135deg, rgba(255,255,255,0.22), transparent 54%) !important;
+    opacity:0 !important;
+    transition:opacity 0.2s ease !important;
+    pointer-events:none !important;
   }
   .tp-generation-card .tp-gen-btn.go {
-    background:linear-gradient(120deg,#2a1068 0%,#7c3aed 38%,#2f8cff 68%,#00e5ff 100%) !important;
-    color:#ffffff !important;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.105), rgba(255,255,255,0.035)),
+      color-mix(in srgb, var(--tp-mode-a) 22%, rgba(22,22,28,0.94)) !important;
+    color:#f8fafc !important;
     animation:none !important;
-    border:none !important;
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,0.28),
-      0 18px 38px rgba(0,0,0,0.30),
-      0 0 34px rgba(47,140,255,0.28) !important;
+    border-color:color-mix(in srgb, var(--tp-mode-a) 30%, rgba(255,255,255,0.12)) !important;
+    box-shadow:0 10px 26px color-mix(in srgb, var(--tp-mode-a) 18%, transparent), inset 0 1px 0 rgba(255,255,255,0.12) !important;
   }
   .tp-generation-card .tp-gen-btn.go:hover:not(:disabled) {
-    transform:translateY(-1px) !important;
-    filter:saturate(1.08) brightness(1.03) !important;
-    box-shadow:
-      inset 0 1px 0 rgba(255,255,255,0.34),
-      0 22px 42px rgba(0,0,0,0.36),
-      0 0 42px rgba(47,140,255,0.34) !important;
+    transform:translateY(-1px) scale(1.02) !important;
+    filter:saturate(1.04) brightness(1.03) !important;
+    color:#ffffff !important;
+    border-color:color-mix(in srgb, var(--tp-mode-a) 42%, rgba(255,255,255,0.18)) !important;
+    box-shadow:0 14px 30px color-mix(in srgb, var(--tp-mode-a) 24%, transparent), inset 0 1px 0 rgba(255,255,255,0.16) !important;
+  }
+  .tp-generation-card .tp-gen-btn.go:hover:not(:disabled)::before {
+    opacity:1 !important;
   }
   .tp-generation-card .tp-gen-btn.no {
-    background:linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02)) !important;
-    border:none !important;
-    color:rgba(148,163,184,0.70) !important;
-    box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06),0 8px 16px rgba(0,0,0,0.18) !important;
+    background:#27272a !important;
+    border-color:rgba(255,255,255,0.065) !important;
+    color:rgba(161,161,170,0.62) !important;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.035) !important;
+    cursor:not-allowed !important;
+    opacity:1 !important;
+    filter:none !important;
+  }
+  .tp-generation-card .tp-gen-btn:disabled {
+    transform:none !important;
+    opacity:1 !important;
   }
   .tp-generation-card .tp-export-btn {
     width:100% !important;
@@ -1692,6 +1755,18 @@ const CSS = `
   }
 
   @media (max-width: 640px) {
+    .tp-top-hud-stage {
+      display:flex !important;
+      align-items:center !important;
+      justify-content:flex-start !important;
+      gap:8px !important;
+      min-width:max-content !important;
+    }
+    .tp-top-hud-left,
+    .tp-top-hud-views,
+    .tp-top-hud-actions {
+      justify-self:auto !important;
+    }
     .tp-mobile-top-hud {
       min-height:52px !important;
       height:52px !important;
@@ -1747,20 +1822,26 @@ const CSS = `
       letter-spacing:0.14em !important;
     }
     .tp-generation-card .tp-asset-name-input {
-      height:48px !important;
-      border-radius:16px !important;
-      padding:0 14px !important;
+      height:42px !important;
+      border-radius:14px !important;
+      padding:0 12px !important;
       font-size:12px !important;
     }
     .tp-generation-card .tp-gen-btn {
       min-height:52px !important;
-      border-radius:16px !important;
+      border-radius:17px !important;
       font-size:11px !important;
       letter-spacing:0.10em !important;
     }
   }
 
   @media (max-width: 380px) {
+    .tp-top-hud-stage {
+      min-width:0 !important;
+      width:100% !important;
+      flex-direction:column !important;
+      align-items:stretch !important;
+    }
     .tp-mobile-top-hud {
       min-height:0 !important;
       height:auto !important;
@@ -1776,6 +1857,7 @@ const CSS = `
       min-width:0 !important;
     }
     .tp-mobile-top-hud-views,
+    .tp-top-hud-left,
     .tp-mobile-top-hud-actions {
       justify-content:center !important;
     }
@@ -1814,6 +1896,68 @@ const CSS = `
     }
     .tp-mobile-top-hud button {
       min-height:36px !important;
+    }
+  }
+
+  @media (max-width: 650px) {
+    .tp-mobile-topbar {
+      display:flex !important;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:10px 12px;
+      border-bottom:1px solid rgba(255,255,255,0.06);
+    }
+    .tp-mobile-top-hud-shell[data-collapsed="true"] .tp-mobile-top-hud {
+      display:none !important;
+    }
+    .tp-mobile-top-hud-shell[data-collapsed="false"] .tp-mobile-top-hud {
+      min-height:0 !important;
+      height:auto !important;
+      padding-top:6px !important;
+      padding-bottom:10px !important;
+      overflow:visible !important;
+      align-items:stretch !important;
+      justify-content:flex-start !important;
+      flex-direction:column !important;
+    }
+    .tp-mobile-top-hud-shell[data-collapsed="false"] .tp-mobile-top-hud > div {
+      width:100% !important;
+      min-width:0 !important;
+    }
+    .tp-mobile-top-hud-shell[data-collapsed="false"] .tp-mobile-top-hud-views,
+    .tp-mobile-top-hud-shell[data-collapsed="false"] .tp-mobile-top-hud-actions {
+      justify-content:center !important;
+    }
+    .tp-mobile-top-hud-shell[data-collapsed="false"] .tp-mobile-top-hud-views {
+      flex-direction:column !important;
+      align-items:stretch !important;
+      row-gap:8px !important;
+    }
+    .tp-mobile-top-hud-shell[data-collapsed="false"] .tp-mobile-top-hud-actions {
+      padding-top:8px !important;
+      border-top:1px solid rgba(255,255,255,0.06);
+    }
+    .tp-mobile-top-hud-shell[data-collapsed="false"] .tp-mobile-view-grid {
+      display:grid !important;
+      grid-template-columns:repeat(2, minmax(0, 1fr));
+      gap:8px;
+      width:100%;
+    }
+    .tp-mobile-top-hud-shell[data-collapsed="false"] .tp-mobile-view-grid > * {
+      min-width:0 !important;
+    }
+    .tp-mobile-top-hud-shell[data-collapsed="false"] .tp-mobile-view-grid button {
+      width:100%;
+      justify-content:center;
+      text-align:center;
+    }
+    .tp-mobile-top-hud-shell[data-collapsed="false"] .tp-mobile-view-toggles {
+      display:flex;
+      justify-content:center;
+      flex-wrap:wrap;
+      gap:8px;
+      width:100%;
     }
   }
 
@@ -7044,27 +7188,19 @@ export default function TripoPanel({
               )}
             </div>
             {/* Action bar */}
-            <div
-              className="tp-action-dock tp-generation-dock"
-              style={{ padding: "6px 10px 10px", flexShrink: 0 }}
-            >
               <div
-                className="glass-panel p-3 flex flex-col gap-3 relative overflow-hidden bg-white/[0.02]"
+                className="tp-action-dock tp-generation-dock"
+                style={{ flexShrink: 0 }}
               >
-                <div className="pointer-events-none absolute -top-10 -left-10 w-40 h-40 bg-sky-400/10 blur-[50px] rounded-full" />
-                <div className="pointer-events-none absolute -bottom-10 -right-10 w-40 h-40 bg-purple-500/10 blur-[50px] rounded-full" />
-
+                <div
+                  className="tp-generation-card relative flex flex-col"
+                >
                 {/* Model name row */}
-                <div className="relative z-10 flex flex-col gap-2">
-                  <div className="flex items-center gap-3">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-sky-200/80">
-                      ASSET NAME
-                    </span>
-                    <div className="h-[1px] flex-1 bg-gradient-to-r from-sky-400/20 via-purple-500/10 to-transparent" />
-                  </div>
+                <div className="tp-asset-name-field relative z-10 flex flex-col gap-2">
                   <input
-                    className="w-full h-11 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-white text-sm font-bold placeholder:text-zinc-500 focus:outline-none focus:border-sky-400/50 focus:bg-white/[0.06] transition-all duration-300"
-                    placeholder={
+                    className="tp-asset-name-input w-full text-sm placeholder:text-zinc-500 focus:outline-none transition-all duration-200"
+                    placeholder="Name"
+                    data-suggested-name={
                       prompt
                         ? prompt.trim().split(/\s+/).slice(0, 2).join(" ") ||
                         "Model neve…"
@@ -7385,7 +7521,12 @@ export default function TripoPanel({
                       ) : null}
                       <motion.button
                         whileTap={{ scale: 0.97 }}
+<<<<<<< HEAD
+                        className={`tp-gen-btn ${canGen ? "go" : "no"} w-full h-12 flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-200 ${
+                          canGen
+=======
                         className={`w-full h-12 rounded-xl flex items-center justify-center font-black uppercase tracking-widest text-[11px] transition-all duration-300 ${canGen
+>>>>>>> e38a18fa3e5dde6d4c390a976c0131d8ad1379e6
                             ? "bg-[#8a2be2] text-white border border-[#8a2be2]/50 shadow-[0_0_30px_rgba(138,43,226,0.3)] hover:bg-[#9c40f4] hover:shadow-[0_0_40px_rgba(138,43,226,0.5)]"
                             : "bg-white/[0.03] text-zinc-500 border border-white/5 cursor-not-allowed"
                           }`}
@@ -7397,6 +7538,7 @@ export default function TripoPanel({
                             : operationDisabledReason || undefined
                         }
                       >
+                        <span className="relative z-10 flex items-center justify-center gap-3">
                         {genLabel}
                         {canGen && (
                           <div className="flex items-center gap-1.5 ml-3 pl-3 border-l border-white/20">
@@ -7404,6 +7546,8 @@ export default function TripoPanel({
                             <span className="text-[13px] font-black">{genCost}</span>
                           </div>
                         )}
+                          <Zap className="h-4 w-4 fill-current" />
+                        </span>
                       </motion.button>
                     </>
                   )}
@@ -7609,101 +7753,128 @@ function TripoWorkspaceWrapper({
   setSegmentHighlight,
 }) {
   const { smoothL, smoothR } = useContext(StudioLayoutContext);
+  const { isCompactHud, hudCollapsed, setHudCollapsed } = useCompactHudCollapse();
 
   return (
-    <div className="relative isolate flex flex-col h-full bg-transparent">
+    <div data-viewer-popover-root className="relative isolate flex flex-col h-full bg-transparent">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
       {/* top hud */}
-      <motion.div
+      <div
+        className="tp-mobile-top-hud-shell"
+        data-collapsed={isCompactHud && hudCollapsed ? "true" : "false"}
         style={{ paddingLeft: smoothL, paddingRight: smoothR }}
-        className="tp-mobile-top-hud flex items-center justify-between h-12 flex-shrink-0 border-b border-white/5 gap-2 relative z-[60] px-3 bg-[#0a0a0f]/90 backdrop-blur-xl overflow-x-auto overflow-y-hidden"
       >
         <div
-          className="tp-mobile-top-hud-views flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0"
-          style={{ flexWrap: "wrap" }}
+          data-tripo-hud-toggle
+          className="tp-mobile-topbar hidden max-[650px]:flex bg-[#0a0a0f]/90 backdrop-blur-xl"
         >
-          <span className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] italic mr-1 sm:mr-2 hidden sm:inline">
-            View Context
-          </span>
-          <div className="tp-mobile-view-grid flex items-center gap-1 sm:gap-1.5">
-            {VIEW_MODES.map((v) => (
-              <Tooltip key={v.id} text={v.tip} side="bottom">
-                <button
-                  onClick={() => setViewMode(v.id)}
-                  className={`px-2 sm:px-3 py-1 rounded-lg text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${viewMode === v.id ? "bg-white/[0.075] text-white border border-sky-300/30 shadow-[0_0_20px_rgba(47,140,255,0.12)]" : "text-zinc-600 hover:text-zinc-400"}`}
-                >
-                  {v.label}
-                </button>
-              </Tooltip>
-            ))}
+          <div className="min-w-0">
+            <p className="text-[10px] font-black text-white/75 uppercase tracking-[0.24em] italic">Viewer Controls</p>
+            <p className="text-[9px] font-bold text-white/30 uppercase tracking-[0.12em] mt-1">View, segment, light, grid</p>
           </div>
-          <div className="tp-mobile-view-toggles">
-            <IconBtn
-              icon={<Scissors className="w-4 h-4" />}
-              tip="Segment View (Glass + Poly Wire)"
-              active={segmentHighlight}
-              color={color}
-              onClick={() => setSegmentHighlight((v) => !v)}
-            />
-            {modelUrl && (
-              <WireframeControl
-                active={wireOv}
-                onToggle={() => setWireOv((v) => !v)}
-                opacity={wireOp}
-                onOpacityChange={setWireOp}
-                color={wireC}
-                onColorChange={setWireC}
-                accentColor={color}
-              />
-            )}
-            {modelUrl && (
-              <RigControl
-                active={showRig}
-                onToggle={() => setShowRig((v) => !v)}
-                rigged={!!riggedId}
-              />
-            )}
-          </div>
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            type="button"
+            onClick={() => setHudCollapsed((value) => !value)}
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-white/70 shadow-[0_0_20px_rgba(47,140,255,0.12)]"
+          >
+            <SlidersHorizontal className="h-4 w-4 text-sky-300" />
+            {hudCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+          </motion.button>
         </div>
-        <div
-          className="tp-mobile-top-hud-actions flex items-center gap-1.5 sm:gap-3 flex-shrink-0 min-w-0"
-          style={{ flexWrap: "wrap" }}
+
+        <motion.div
+          className="tp-mobile-top-hud h-12 flex-shrink-0 border-b border-white/5 relative z-[60] px-3 bg-[#0a0a0f]/90 backdrop-blur-xl overflow-x-auto overflow-y-hidden md:overflow-visible md:overflow-x-visible md:overflow-y-visible"
         >
-          <BgColorPicker value={bgColor} onChange={setBgColor} />
-          <div className="tp-mobile-divider w-px h-5 bg-white/5 hidden sm:block mx-0" />
-          <LightingControls
-            viewMode={viewMode}
-            lightMode={lightMode}
-            setLightMode={setLightMode}
-            lightStrength={lStr}
-            setLightStrength={setLStr}
-            lightRotation={lRot}
-            setLightRotation={setLRot}
-            lightElevation={lElev}
-            setLightElevation={setLElev}
-            lightAutoRotate={lAutoR}
-            setLightAutoRotate={setLAutoR}
-            lightAutoRotateSpeed={lAutoS}
-            setLightAutoRotateSpeed={setLAutoS}
-            dramaticColor={dramC}
-            setDramaticColor={setDramC}
-            gridColor1={gc1}
-            setGridColor1={setGc1}
-            gridColor2={gc2}
-            setGridColor2={setGc2}
-            color={color}
-          />
-          <div className="tp-mobile-divider w-px h-5 bg-white/5 hidden sm:block" />
-          <IconBtn
-            icon={<Grid3x3 className="w-4 h-4" />}
-            tip="Grid"
-            active={showGrid}
-            color={color}
-            onClick={() => setShowGrid((v) => !v)}
-          />
-        </div>
-      </motion.div>
+          <div className="tp-top-hud-stage">
+            <div className="tp-mobile-view-toggles tp-top-hud-left">
+              <IconBtn
+                icon={<Scissors className="w-4 h-4" />}
+                tip="Segment View (Glass + Poly Wire)"
+                active={segmentHighlight}
+                color={color}
+                onClick={() => setSegmentHighlight((v) => !v)}
+              />
+              {modelUrl && (
+                <WireframeControl
+                  active={wireOv}
+                  onToggle={() => setWireOv((v) => !v)}
+                  opacity={wireOp}
+                  onOpacityChange={setWireOp}
+                  color={wireC}
+                  onColorChange={setWireC}
+                  accentColor={color}
+                />
+              )}
+              {modelUrl && (
+                <RigControl
+                  active={showRig}
+                  onToggle={() => setShowRig((v) => !v)}
+                  rigged={!!riggedId}
+                />
+              )}
+            </div>
+            <div
+              className="tp-mobile-top-hud-views tp-top-hud-views flex items-center gap-1 sm:gap-1.5 flex-shrink-0 min-w-0"
+              style={{ flexWrap: "wrap" }}
+            >
+              <span className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] italic mr-1 sm:mr-2 hidden sm:inline">
+                View Context
+              </span>
+              <div className="tp-mobile-view-grid flex items-center gap-1 sm:gap-1.5">
+                {VIEW_MODES.map((v) => (
+                  <Tooltip key={v.id} text={v.tip} side="bottom">
+                    <button
+                      onClick={() => setViewMode(v.id)}
+                      className={`px-2 sm:px-3 py-1 rounded-lg text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${viewMode === v.id ? "bg-white/[0.075] text-white border border-sky-300/30 shadow-[0_0_20px_rgba(47,140,255,0.12)]" : "text-zinc-600 hover:text-zinc-400"}`}
+                    >
+                      {v.label}
+                    </button>
+                  </Tooltip>
+                ))}
+              </div>
+            </div>
+            <div
+              className="tp-mobile-top-hud-actions tp-top-hud-actions flex items-center gap-1.5 sm:gap-3 flex-shrink-0 min-w-0"
+              style={{ flexWrap: "wrap" }}
+            >
+              <BgColorPicker value={bgColor} onChange={setBgColor} />
+              <div className="tp-mobile-divider w-px h-5 bg-white/5 hidden sm:block mx-0" />
+              <LightingControls
+                viewMode={viewMode}
+                lightMode={lightMode}
+                setLightMode={setLightMode}
+                lightStrength={lStr}
+                setLightStrength={setLStr}
+                lightRotation={lRot}
+                setLightRotation={setLRot}
+                lightElevation={lElev}
+                setLightElevation={setLElev}
+                lightAutoRotate={lAutoR}
+                setLightAutoRotate={setLAutoR}
+                lightAutoRotateSpeed={lAutoS}
+                setLightAutoRotateSpeed={setLAutoS}
+                dramaticColor={dramC}
+                setDramaticColor={setDramC}
+                gridColor1={gc1}
+                setGridColor1={setGc1}
+                gridColor2={gc2}
+                setGridColor2={setGc2}
+                color={color}
+              />
+              <div className="tp-mobile-divider w-px h-5 bg-white/5 hidden sm:block" />
+              <IconBtn
+                icon={<Grid3x3 className="w-4 h-4" />}
+                tip="Grid"
+                active={showGrid}
+                color={color}
+                onClick={() => setShowGrid((v) => !v)}
+              />
+            </div>
+          </div>
+        </motion.div>
+      </div>
 
       {/* viewport main */}
       <div className="flex-1 relative tp-viewport" style={{ minHeight: 0 }}>

@@ -2,13 +2,14 @@ import React, { lazy, Suspense, useState, useRef, useContext, useCallback, forwa
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Box, Download, Camera, RotateCcw, Sparkles,
-  Grid3x3, Move3d, Layers, Play, Square, AlertCircle,
+  Grid3x3, Move3d, Layers, Play, Square, AlertCircle, ChevronDown, ChevronUp, SlidersHorizontal,
 } from 'lucide-react';
 
 import { StudioLayoutContext } from '../shared/StudioLayout';
 import { setCameraPreset } from '../../ai_components/meshy/viewer/threeHelpers';
 import { IconBtn, Tooltip } from '../../ai_components/meshy/ui/Primitives';
 import LightingControls from '../../ai_components/meshy/viewer/LightingControls';
+import { useCompactHudCollapse } from '../../ai_components/shared/useCompactHudCollapse';
 import {
   VIEW_MODES, WireframeControl, BgColorPicker
 } from '../../ai_components/trellis';
@@ -71,6 +72,8 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
   const sceneRef = useRef(null);
   const isPending = genStatus === "pending" || genStatus === "running";
   const color = "#a78bfa";
+  const { isCompactHud, hudCollapsed, setHudCollapsed } = useCompactHudCollapse();
+  const topHudExpanded = !isCompactHud || !hudCollapsed;
 
   const progressValue = STATUS_PROGRESS[genStatus] ?? 0;
   const progressLabel = STATUS_LABEL[genStatus] ?? '';
@@ -89,68 +92,91 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
   }), [camP]);
 
   return (
-    <div className="relative h-full flex flex-col bg-[#0a0a0f] overflow-hidden">
+    <div data-viewer-popover-root className="relative h-full flex flex-col bg-[#0a0a0f] overflow-hidden">
 
       {/* ── TOP HUD ── */}
-      <div
-        data-trellis-top-hud
-        className="h-auto min-h-14 flex items-center justify-between border-b border-white/5 bg-[#0a0a0f]/80 backdrop-blur-2xl z-40 relative px-2 sm:px-6 overflow-x-auto overflow-y-hidden gap-2 max-[380px]:overflow-visible max-[380px]:flex-col max-[380px]:items-stretch max-[380px]:justify-start max-[380px]:px-2 max-[380px]:py-2"
-      >
-        <div className="flex min-w-max flex-shrink-0 items-center gap-1 sm:gap-2 py-2 max-[380px]:min-w-0 max-[380px]:w-full max-[380px]:flex-col max-[380px]:items-stretch max-[380px]:gap-2 max-[380px]:py-0">
-          <span className="hidden sm:inline text-[10px] font-black text-white/20 uppercase tracking-[0.2em] mr-2 lg:mr-4 italic">View Orbit</span>
-          <div className="flex items-center gap-1 sm:gap-2 max-[380px]:grid max-[380px]:grid-cols-2 max-[380px]:gap-2">
-            {VIEW_MODES.map(v => (
-              <Tooltip key={v.id} text={v.tip} side="bottom">
-                <button
-                  onClick={() => setViewMode(v.id)}
-                  className={`px-2 sm:px-4 py-1.5 rounded-xl text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all duration-300 whitespace-nowrap max-[380px]:w-full max-[380px]:min-w-0 max-[380px]:text-center ${viewMode === v.id ? 'bg-primary/20 text-white shadow-[0_0_20px_rgba(139,92,246,0.3)] border border-primary/30' : 'text-zinc-600 hover:text-zinc-400'
-                    }`}
-                >
-                  {v.label}
-                </button>
-              </Tooltip>
-            ))}
+      <div className="border-b border-white/5 bg-[#0a0a0f]/80 backdrop-blur-2xl z-40 relative">
+        <div
+          data-trellis-hud-toggle
+          className="hidden max-[650px]:flex items-center justify-between gap-3 px-3 py-2.5"
+        >
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-[0.26em] text-white/75 italic">Viewer Controls</p>
+            <p className="text-[9px] font-bold text-white/30 tracking-[0.12em] uppercase mt-1 max-[650px]:hidden">Orbit, light, grid, background</p>
           </div>
-          {modelUrl && (
-            <div className="flex justify-center max-[380px]:pt-0.5">
-              <WireframeControl
-                active={wireOv}
-                onToggle={() => setWireOv(!wireOv)}
-                opacity={wireOp}
-                onOpacityChange={setWireOp}
-                color={wireHex}
-                onColorChange={setWireHex}
-                accentColor={color}
-              />
-            </div>
-          )}
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            type="button"
+            onClick={() => setHudCollapsed((value) => !value)}
+            className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-white/70 shadow-[0_0_20px_rgba(139,92,246,0.12)]"
+          >
+            <SlidersHorizontal className="h-4 w-4 text-primary" />
+            {hudCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+          </motion.button>
         </div>
 
-        <div className="flex min-w-max flex-shrink-0 items-center gap-2 sm:gap-4 py-2 max-[380px]:min-w-0 max-[380px]:w-full max-[380px]:justify-center max-[380px]:border-t max-[380px]:border-white/5 max-[380px]:pt-2 max-[380px]:pb-0">
-          <BgColorPicker value={bgColor} onChange={setBgColor} />
-          <div className="w-px h-5 bg-white/5 max-[380px]:hidden" />
-          <LightingControls
-            viewMode={viewMode}
-            lightMode={lightMode} setLightMode={setLightMode}
-            lightStrength={lStr} setLightStrength={setLStr}
-            lightRotation={lRot} setLightRotation={setLRot}
-            lightElevation={lElev} setLightElevation={setLElev}
-            lightAutoRotate={lAutoR} setLightAutoRotate={setLAutoR}
-            lightAutoRotateSpeed={lAutoS} setLightAutoRotateSpeed={setLAutoS}
-            dramaticColor={dramC} setDramaticColor={setDramC}
-            gridColor1={gc1} setGridColor1={setGc1}
-            gridColor2={gc2} setGridColor2={setGc2}
-            color={color}
-          />
-          <div className="w-px h-5 bg-white/5 max-[380px]:hidden" />
-          <IconBtn
-            icon={<Grid3x3 className="w-4 h-4" />}
-            tip="Toggle Grid"
-            active={showGrid}
-            color={color}
-            onClick={() => setShowGrid(!showGrid)}
-          />
-        </div>
+        {topHudExpanded && (
+          <div
+            data-trellis-top-hud
+            className="h-auto min-h-14 flex items-center justify-between px-2 sm:px-6 overflow-x-auto overflow-y-hidden md:overflow-visible md:overflow-x-visible md:overflow-y-visible gap-2 max-[650px]:px-3 max-[650px]:pb-3 max-[650px]:pt-1 max-[650px]:flex-col max-[650px]:items-stretch max-[650px]:justify-start max-[650px]:overflow-visible max-[380px]:overflow-visible max-[380px]:px-2 max-[380px]:py-2"
+          >
+            <div className="flex min-w-max flex-shrink-0 items-center gap-1 sm:gap-2 py-2 max-[650px]:min-w-0 max-[650px]:w-full max-[650px]:flex-col max-[650px]:items-stretch max-[650px]:gap-2 max-[650px]:py-0 max-[380px]:min-w-0 max-[380px]:w-full max-[380px]:flex-col max-[380px]:items-stretch max-[380px]:gap-2">
+              <span className="hidden sm:inline text-[10px] font-black text-white/20 uppercase tracking-[0.2em] mr-2 lg:mr-4 italic">View Orbit</span>
+              <div className="flex items-center gap-1 sm:gap-2 max-[650px]:grid max-[650px]:grid-cols-2 max-[650px]:gap-2 max-[380px]:grid max-[380px]:grid-cols-2 max-[380px]:gap-2">
+                {VIEW_MODES.map(v => (
+                  <Tooltip key={v.id} text={v.tip} side="bottom">
+                    <button
+                      onClick={() => setViewMode(v.id)}
+                      className={`px-2 sm:px-4 py-1.5 rounded-xl text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all duration-300 whitespace-nowrap max-[650px]:w-full max-[650px]:min-w-0 max-[650px]:text-center max-[380px]:w-full max-[380px]:min-w-0 max-[380px]:text-center ${viewMode === v.id ? 'bg-primary/20 text-white shadow-[0_0_20px_rgba(139,92,246,0.3)] border border-primary/30' : 'text-zinc-600 hover:text-zinc-400'
+                        }`}
+                    >
+                      {v.label}
+                    </button>
+                  </Tooltip>
+                ))}
+              </div>
+              {modelUrl && (
+                <div className="flex justify-center max-[650px]:pt-0.5 max-[380px]:pt-0.5">
+                  <WireframeControl
+                    active={wireOv}
+                    onToggle={() => setWireOv(!wireOv)}
+                    opacity={wireOp}
+                    onOpacityChange={setWireOp}
+                    color={wireHex}
+                    onColorChange={setWireHex}
+                    accentColor={color}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="flex min-w-max flex-shrink-0 items-center gap-2 sm:gap-4 py-2 max-[650px]:min-w-0 max-[650px]:w-full max-[650px]:justify-center max-[650px]:border-t max-[650px]:border-white/5 max-[650px]:pt-2 max-[650px]:pb-0 max-[380px]:min-w-0 max-[380px]:w-full max-[380px]:justify-center max-[380px]:border-t max-[380px]:border-white/5 max-[380px]:pt-2 max-[380px]:pb-0">
+              <BgColorPicker value={bgColor} onChange={setBgColor} />
+              <div className="w-px h-5 bg-white/5 max-[380px]:hidden" />
+              <LightingControls
+                viewMode={viewMode}
+                lightMode={lightMode} setLightMode={setLightMode}
+                lightStrength={lStr} setLightStrength={setLStr}
+                lightRotation={lRot} setLightRotation={setLRot}
+                lightElevation={lElev} setLightElevation={setLElev}
+                lightAutoRotate={lAutoR} setLightAutoRotate={setLAutoR}
+                lightAutoRotateSpeed={lAutoS} setLightAutoRotateSpeed={setLAutoS}
+                dramaticColor={dramC} setDramaticColor={setDramC}
+                gridColor1={gc1} setGridColor1={setGc1}
+                gridColor2={gc2} setGridColor2={setGc2}
+                color={color}
+              />
+              <div className="w-px h-5 bg-white/5 max-[380px]:hidden" />
+              <IconBtn
+                icon={<Grid3x3 className="w-4 h-4" />}
+                tip="Toggle Grid"
+                active={showGrid}
+                color={color}
+                onClick={() => setShowGrid(!showGrid)}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Main Viewport ── */}
@@ -254,12 +280,12 @@ const TrellisWorkspace = forwardRef(function TrellisWorkspace({
         </AnimatePresence>
 
         {!modelUrl && !isPending && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5 py-8 sm:p-10 pointer-events-none">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-[2.5rem] bg-white/[0.01] border border-white/5 flex items-center justify-center mb-8 sm:mb-10">
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5 pt-8 pb-28 sm:p-10 pointer-events-none max-[380px]:justify-start max-[380px]:pt-12 max-[380px]:pb-24">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-[2.5rem] bg-white/[0.01] border border-white/5 flex items-center justify-center mb-8 sm:mb-10 max-[380px]:mb-6">
               <Box className="w-8 h-8 sm:w-10 sm:h-10 text-zinc-900" />
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-zinc-800 italic tracking-[0.22em] sm:tracking-[0.4em] uppercase mb-4 opacity-50">Void Space Zero.</h2>
-            <p className="text-zinc-900/40 max-w-sm font-black text-[9px] uppercase tracking-[0.28em] sm:tracking-[0.5em] italic">Execute spatial directive to inhabit viewport</p>
+            <h2 className="text-xl sm:text-2xl font-black text-zinc-800 italic tracking-[0.22em] sm:tracking-[0.4em] uppercase mb-4 opacity-50 max-[380px]:text-lg max-[380px]:tracking-[0.16em]">Ready for preview</h2>
+            <p className="text-zinc-900/40 max-w-sm font-black text-[9px] uppercase tracking-[0.28em] sm:tracking-[0.5em] italic max-[380px]:max-w-[14rem] max-[380px]:tracking-[0.16em]">Add a Trellis model to start orbiting here</p>
           </div>
         )}
 

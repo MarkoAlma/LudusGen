@@ -8,6 +8,7 @@ const tripoSource = readFileSync(resolve(__dirname, "../TripoPanel.jsx"), "utf8"
 const studioLayoutSource = readFileSync(resolve(__dirname, "../../../components/shared/StudioLayout.jsx"), "utf8");
 
 assert(
+  tripoSource.includes("data-viewer-popover-root") &&
   tripoSource.includes("@media (max-width: 640px) and (max-height: 460px)") &&
     tripoSource.includes(".tp-rail-brand { display:none !important; }") &&
     tripoSource.includes("overflow-y:auto !important") &&
@@ -27,11 +28,20 @@ assert(
     tripoSource.includes(".tp-mobile-top-hud {") &&
     tripoSource.includes("flex-direction:column !important") &&
     tripoSource.includes("overflow:visible !important") &&
+    tripoSource.includes("md:overflow-visible") &&
     tripoSource.includes(".tp-mobile-top-hud-views") &&
     tripoSource.includes(".tp-mobile-top-hud-actions") &&
     tripoSource.includes(".tp-mobile-view-grid") &&
     tripoSource.includes(".tp-mobile-view-toggles"),
   "Tripo top HUD should stack into a compact two-row layout instead of crowding controls together at 320px widths",
+);
+
+assert(
+  tripoSource.includes("@media (max-width: 650px)") &&
+    tripoSource.includes("tp-mobile-topbar") &&
+    tripoSource.includes("tp-mobile-top-hud-shell") &&
+    tripoSource.includes("setHudCollapsed"),
+  "Tripo should support collapsing the viewer top HUD into a compact navbar below 650px widths",
 );
 
 assert(
