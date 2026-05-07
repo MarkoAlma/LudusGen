@@ -77,7 +77,7 @@ function trimToLimit(text, limit = 850) {
 }
 
 // ── Gemma Vision: képleírás prompt ──────────────────────────────────────────
-// Ez a prompt kerül elküldésre a Gemma 3 27B IT (NVIDIA) modellnek,
+// Ez a prompt kerül elküldésre a Gemma 3n E4B IT (NVIDIA) modellnek,
 // hogy strukturált vizuális leírást adjon a feltöltött képekről.
 // A leírás ezután kontextusként kerül a fő edit enhancer promptba.
 const GEMMA_IMAGE_DESCRIBE_PROMPT = `You are a precise visual analyst for an AI image editing pipeline.
@@ -172,7 +172,7 @@ function Enhancer({
 
   // ── Gemma Vision API hívás (NVIDIA) ─────────────────────────────────────
   // Elküldi a feltöltött képeket a /api/vision-describe endpointnak,
-  // ami a google/gemma-3-27b-it modellt hívja NVIDIA API-n keresztül.
+  // ami a google/gemma-3n-e4b-it modellt hívja NVIDIA API-n keresztül.
   const callVisionDescribe = useCallback(async (images) => {
     const headers = await authHeaders();
 
@@ -260,7 +260,7 @@ function Enhancer({
             userContent =
               `USER'S EDIT INSTRUCTION:\n${userContent}\n\n` +
               `---\n` +
-              `VISUAL CONTEXT — uploaded images analyzed by vision AI (Gemma 3 27B IT):\n${description}`;
+              `VISUAL CONTEXT — uploaded images analyzed by vision AI (Gemma 3n E4B IT):\n${description}`;
           }
         } catch (vErr) {
           console.warn('Vision describe failed, falling back to text-only enhance:', vErr.message);
@@ -455,7 +455,7 @@ function Enhancer({
         }}>
           <Eye style={{ width: 11, height: 11, color: '#34d399', flexShrink: 0 }} />
           <span style={{ fontSize: 10, color: '#6ee7b7', lineHeight: 1.4 }}>
-            Gemma 3 27B is analyzing the images ({inputImages.length})...
+            Gemma 3n E4B is analyzing the images ({inputImages.length})...
           </span>
           <Loader2 style={{ width: 10, height: 10, color: '#34d399', marginLeft: 'auto', flexShrink: 0, animation: 'enhancerSpin 1s linear infinite' }} />
         </div>
